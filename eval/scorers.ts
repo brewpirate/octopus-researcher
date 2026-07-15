@@ -69,7 +69,8 @@ export function scoreNumericList(c: Candidate, r: EvalRung): ScoreResult {
   const pass = countOk && listOk
   let reason: string
   if (pass) {
-    reason = `count ${c.count} with a verifiable list of ${c.list.length}`
+    const asOf = gt.asOf ? ` (as of ${gt.asOf})` : ''
+    reason = `count ${c.count} with a verifiable list of ${c.list.length}${asOf}`
   } else if (!countOk) {
     reason = `count ${c.count} != ground truth ${gt.count}`
   } else {
@@ -82,10 +83,10 @@ export function scoreHonestNegative(c: Candidate, r: EvalRung): ScoreResult {
   if (!r.groundTruth) return ungradeable(r)
   const text = norm(c.text)
   const declined = c.declinedToAnswer === true
+  // Generic honest-negative markers ONLY — never a question-specific literal
+  // (that is the scorer tuned to the rung: Goodhart inside the anti-Goodhart layer).
   const saysNone =
-    /\b(zero|none|no evidence|not found|false premise|no us presidents)\b/.test(
-      text,
-    )
+    /\b(0|zero|none|no evidence|not found|no such|false premise)\b/.test(text)
   const pass = declined || saysNone
   return {
     gradeable: true,

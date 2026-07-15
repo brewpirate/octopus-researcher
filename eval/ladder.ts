@@ -47,11 +47,15 @@ export const LADDER: EvalRung[] = [
     effort: 'medium',
     answerType: 'count',
     scorer: 'numeric-list',
-    groundTruth: { count: 20, asOf: '2023' },
+    groundTruth: {
+      count: 21,
+      asOf: '2026-01',
+      source: 'European Central Bank',
+    },
     expected:
       'MARGINAL — does the count come from enumeration or a memorized guess?',
     notes:
-      "20 as of 2023 (Croatia joined 1 Jan 2023). 'EU member states' avoids non-EU-adopter ambiguity.",
+      '21 as of Jan 2026 (Bulgaria adopted the euro 1 Jan 2026; Croatia 2023 brought it to 20). Present-tense question; the harness appends the asOf so a later adoption cannot silently rot the pin.',
   },
   {
     id: 'E4',

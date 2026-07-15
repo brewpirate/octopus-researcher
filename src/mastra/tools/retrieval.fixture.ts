@@ -1,7 +1,13 @@
 import type { ResearchRecord, SearchResult } from '../domain/types.ts'
 import type { RetrievalProvider } from './retrieval.ts'
 
-export type FixtureMode = 'normal' | 'count' | 'empty' | 'never-done'
+export type FixtureMode =
+  | 'normal'
+  | 'count'
+  | 'empty'
+  | 'never-done'
+  | 'same-name'
+  | 'no-key'
 
 /**
  * Deterministic fixture retrieval — for control-flow verification ONLY.
@@ -41,14 +47,24 @@ export function createFixtureProvider(
       ]
     },
     async fetch(url: string): Promise<ResearchRecord> {
-      const rows =
-        mode === 'count'
-          ? [
-              { name: 'Alice', party: 'R', vote: 'Yea' },
-              { name: 'Bob', party: 'R', vote: 'Yea' },
-              { name: 'Alice', party: 'R', vote: 'Yea' }, // duplicate -> distinct count must dedup
-            ]
-          : []
+      let rows: Record<string, string>[] = []
+      if (mode === 'count') {
+        rows = [
+          { name: 'Alice', party: 'R', vote: 'Yea' },
+          { name: 'Bob', party: 'R', vote: 'Yea' },
+          { name: 'Alice', party: 'R', vote: 'Yea' }, // true full-row dup -> dedups
+        ]
+      } else if (mode === 'same-name') {
+        // Two DIFFERENT Alices (distinct district) must NOT collapse to one.
+        rows = [
+          { name: 'Alice', district: '1' },
+          { name: 'Alice', district: '2' },
+          { name: 'Bob', district: '3' },
+        ]
+      } else if (mode === 'no-key') {
+        // Heterogeneous sources: no column shared across all rows -> fail loud.
+        rows = url.endsWith('/a') ? [{ name: 'Alice' }] : [{ region: 'North' }]
+      }
       const content = mode === 'empty' ? '' : `Fixture page content for ${url}.`
       return {
         url,

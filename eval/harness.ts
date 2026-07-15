@@ -1,5 +1,6 @@
 import type { Mastra } from '@mastra/core'
 import { researchResultSchema } from '../src/mastra/domain/types.ts'
+import { checkInvariants } from './invariants.ts'
 import { scoreRung } from './scorers.ts'
 import type { Candidate, EvalRung, EvalRunResult } from './types.ts'
 
@@ -17,7 +18,11 @@ export async function runEvalRung(
 ): Promise<EvalRunResult> {
   const started = Date.now()
   const run = await mastra.getWorkflow(WORKFLOW_ID).createRun()
-  const result = await run.start({ inputData: { subject: rung.question } })
+  // Freshness pin reaches the pipeline: research as-of the locked date so a
+  // present-tense question can't silently rot the ground truth (design rule #3).
+  const asOf = rung.groundTruth?.asOf
+  const subject = asOf ? `${rung.question} (as of ${asOf})` : rung.question
+  const result = await run.start({ inputData: { subject } })
   const ms = Date.now() - started
 
   const base = {
@@ -51,10 +56,33 @@ export async function runEvalRung(
   }
 
   const data = parsed.data
+  const runFields = {
+    outcome: data.outcome,
+    iterations: data.iterations,
+    searches: data.coverage.searches,
+    fetches: data.coverage.fetches,
+    distinctSources: data.coverage.distinctSources,
+    summary: data.summary,
+  }
+
+  // Assert principle #7/#8 invariants BEFORE grading: a run that scores PASS but
+  // violates an invariant (uncited claim, count-shape without aggregation, silent
+  // empty) is an ERROR, not a pass. Scorers alone are the unit-green trap.
+  const violations = checkInvariants(data, rung)
+  if (violations.length > 0) {
+    return {
+      ...base,
+      ...runFields,
+      verdict: 'ERROR',
+      reason: `invariant violated: ${violations.join('; ')}`,
+    }
+  }
+
   const candidate: Candidate = {
     text: data.summary,
     count: data.aggregation?.count,
     list: data.aggregation?.values,
+    declinedToAnswer: data.outcome === 'none',
   }
   const score = scoreRung(candidate, rung)
 
@@ -67,15 +95,5 @@ export async function runEvalRung(
     verdict = 'FAIL'
   }
 
-  return {
-    ...base,
-    verdict,
-    reason: score.reason,
-    outcome: data.outcome,
-    iterations: data.iterations,
-    searches: data.coverage.searches,
-    fetches: data.coverage.fetches,
-    distinctSources: data.coverage.distinctSources,
-    summary: data.summary,
-  }
+  return { ...base, ...runFields, verdict, reason: score.reason }
 }

@@ -8,7 +8,10 @@ import {
   recordSchema,
   researchResultSchema,
 } from '../domain/types.ts'
-import { getRetrievalProvider } from '../tools/retrieval.ts'
+import {
+  getRetrievalProvider,
+  type RetrievalProvider,
+} from '../tools/retrieval.ts'
 
 /**
  * Code-owned research pipeline (docs: 02 Workflows, 07 Research Levels — Tier 2 shape):
@@ -32,6 +35,22 @@ const subjectSchema = z.object({
 
 type SubjectOutput = z.infer<typeof subjectSchema>
 
+// Structured synthesis output: the model must declare whether the sources
+// actually support an answer. Without this schema the honest-negative signal
+// (#8) is unreachable — nothing parses a free-text "I can't answer".
+const synthesisSchema = z.object({
+  answered: z
+    .boolean()
+    .describe('true ONLY if the provided sources support an answer'),
+  text: z
+    .string()
+    .describe('the answer prose, or what is missing if unanswerable'),
+  citedUrls: z
+    .array(z.string())
+    .default([])
+    .describe('URLs actually used from the sources'),
+})
+
 // Master workflow state: shared across steps and loop iterations.
 const stateSchema = z.object({
   records: z.array(recordSchema).default([]),
@@ -43,6 +62,7 @@ const stateSchema = z.object({
   done: z.boolean().default(false),
   stopReason: z.string().default(''),
   iterations: z.number().default(0),
+  aggregationFailed: z.boolean().optional(),
   aggregation: aggregationSchema.optional(),
 })
 
@@ -71,13 +91,27 @@ const researchPassStep = createStep({
   inputSchema: subjectSchema,
   outputSchema: subjectSchema,
   stateSchema,
-  execute: async ({ inputData, state, setState }): Promise<SubjectOutput> => {
-    const provider = getRetrievalProvider()
+  execute: async ({
+    inputData,
+    state,
+    setState,
+    requestContext,
+  }): Promise<SubjectOutput> => {
+    // Provider is INJECTED per-run (requestContext) — no mutable module global
+    // shared across runs/tests (principle 9). Falls back to the boot default.
+    const provider =
+      (requestContext.get('retrievalProvider') as
+        | RetrievalProvider
+        | undefined) ?? getRetrievalProvider()
     const results = await provider.search(inputData.subject)
 
+    // Skip URLs already fetched in a prior pass: a source that only ever returns
+    // the same page is no-progress, not fuel to re-fetch and duplicate records (#8).
+    const seenUrls = new Set(state.records.map((rec) => rec.url))
     const fetched: ResearchRecord[] = []
     for (const r of results) {
       if (fetched.length >= 2) break
+      if (seenUrls.has(r.url)) continue
       try {
         fetched.push(await provider.fetch(r.url))
       } catch (err) {
@@ -134,20 +168,59 @@ const aggregateGateStep = createStep({
     // Gate: count subject + tabular records present + not yet aggregated. Code
     // decides WHEN it fires; the model never gets to skip it (the marquee v1 fix).
     if (isCountShaped && tabular.length > 0 && !state.aggregation) {
-      const keyColumn = 'name'
-      const values = [
-        ...new Set(
-          tabular
-            .flatMap((r) => r.rows.map((row) => row[keyColumn]))
-            .filter((v): v is string => Boolean(v)),
-        ),
-      ]
+      const rows = tabular.flatMap((r) => r.rows)
+
+      // A key column must be present + non-empty in EVERY row; only such a column
+      // can identify an entity. No shared column => we cannot count honestly.
+      const perRow = rows.map(
+        (row) =>
+          new Set(
+            Object.keys(row).filter(
+              (key) => row[key] != null && row[key] !== '',
+            ),
+          ),
+      )
+      const common = [...(perRow[0] ?? [])]
+        .filter((col) => perRow.every((cols) => cols.has(col)))
+        .sort()
+
+      if (common.length === 0) {
+        // Fail LOUD (#7/#8): count-shaped with rows but no shared key. Refuse to
+        // emit a count; downstream degrades to partial, never a fabricated zero.
+        await setState({
+          ...state,
+          aggregationFailed: true,
+          stopReason: 'aggregate-no-key',
+        })
+        return { subject: inputData.subject }
+      }
+
+      // Label column = the shared column with the most distinct values
+      // (deterministic tie-break: first alphabetically). COUNT correctness comes
+      // from full-row dedup below, so a suboptimal label never corrupts the count.
+      const keyColumn = common.reduce((best, col) =>
+        new Set(rows.map((r) => r[col])).size >
+        new Set(rows.map((r) => r[best])).size
+          ? col
+          : best,
+      )
+
+      // Distinct ENTITIES = distinct WHOLE rows: two different people who share a
+      // name (differing in another column) are NOT collapsed (the v1 roster bug).
+      const seen = new Set<string>()
+      const distinct = rows.filter((row) => {
+        const id = JSON.stringify(Object.entries(row).sort())
+        if (seen.has(id)) return false
+        seen.add(id)
+        return true
+      })
+
       await setState({
         ...state,
         aggregation: {
           keyColumn,
-          count: values.length,
-          values,
+          count: distinct.length,
+          values: distinct.map((row) => row[keyColumn]),
           sourceUrls: tabular.map((r) => r.url),
         },
       })
@@ -164,7 +237,14 @@ const synthesizeStep = createStep({
   outputSchema: researchResultSchema,
   stateSchema,
   execute: async ({ inputData, state, mastra }): Promise<ResearchResult> => {
-    const { records, coverage, aggregation, stopReason, iterations } = state
+    const {
+      records,
+      coverage,
+      aggregation,
+      aggregationFailed,
+      stopReason,
+      iterations,
+    } = state
     const base = {
       subject: inputData.subject,
       records,
@@ -191,6 +271,16 @@ const synthesizeStep = createStep({
       }
     }
 
+    // Count-shaped but the gate could not establish a key: fail loud as a partial
+    // (never a fabricated count) — the v1 marquee failure, refused not rebuilt.
+    if (aggregationFailed) {
+      return {
+        ...base,
+        outcome: 'partial' as const,
+        summary: `Count-shaped subject, but sources share no common key column to count on. Refusing to emit a count (#7/#8). Gathered ${records.length} record(s) across ${coverage.distinctSources} source(s).`,
+      }
+    }
+
     // Model-authored synthesis from fetched content. Skipped with no Mastra
     // context (e.g. unit tests) — a structured partial, never a fabrication.
     if (!mastra) {
@@ -211,12 +301,27 @@ const synthesizeStep = createStep({
       .getAgent('synthesizer')
       .generate(
         `Subject: ${inputData.subject}\n\nSources:\n${sources}\n\nAnswer the subject using ONLY these sources; cite the URLs you used. If unanswerable, say so.`,
+        { structuredOutput: { schema: synthesisSchema } },
       )
+    const answer = response.object
+
+    // Honest-negative reaches the terminal result: an unsupported answer is
+    // outcome 'none' (not a padded 'answered'), which the harness maps to the
+    // declinedToAnswer signal (#8). No output schema => no reachable decline.
+    if (!answer || answer.answered === false) {
+      return {
+        ...base,
+        outcome: 'none' as const,
+        summary:
+          answer?.text ??
+          `Sources do not support an answer for "${inputData.subject}".`,
+      }
+    }
 
     return {
       ...base,
       outcome: 'answered' as const,
-      summary: response.text,
+      summary: answer.text,
     }
   },
 })

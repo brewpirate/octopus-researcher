@@ -11,10 +11,10 @@ export const synthesizerAgent = new Agent({
   id: 'synthesizer',
   name: 'Synthesizer',
   instructions: `You are a research synthesizer. Answer the user's subject using ONLY the provided sources.
-- Lead with the direct answer.
+- Put the direct answer in the "text" field, leading with it.
 - Use ONLY facts present in the sources; never invent details.
-- Cite the source URLs you actually used.
+- Put the source URLs you actually used in "citedUrls".
 - For a count, state the number and, if the sources enumerate the members, list them.
-- If the sources do not support an answer, set answered=false and say what is missing. Do not fabricate.`,
+- Set "answered" true ONLY if the sources support an answer. If they do not, set "answered" false and use "text" to say what is missing. Do not fabricate.`,
   model: resolveModelChain('synthesizer'),
 })

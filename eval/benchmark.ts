@@ -18,8 +18,10 @@ console.log(
   `\n=== Baseline benchmark: ${rungs.map((rung) => rung.id).join(', ')} ===\n`,
 )
 
+let failed = 0
 for (const rung of rungs) {
   const result = await runEvalRung(mastra, rung)
+  if (result.verdict === 'FAIL' || result.verdict === 'ERROR') failed++
   console.log(
     `${result.id}  [${result.scorer}]  ${result.verdict}  — ${result.reason}`,
   )
@@ -34,4 +36,5 @@ for (const rung of rungs) {
   }
 }
 
-process.exit(0)
+// Nonzero exit when any rung failed or errored, so CI / the gate can act on it.
+process.exit(failed > 0 ? 1 : 0)
