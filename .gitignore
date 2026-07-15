@@ -6,3 +6,7 @@ dist/
 octopus.db
 octopus.db-shm
 octopus.db-wal
+.local/
+
+config.*.toml
+!config.defaults.toml
