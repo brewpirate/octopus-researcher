@@ -1,0 +1,27 @@
+# SearXNG settings TEMPLATE for the local deep-research instance.
+#
+# scripts/searxng.sh copies this to $DEEP_RESEARCH_HOME/searxng/settings.yml on
+# first `up` and replaces the secret_key placeholder with a locally-generated
+# random value. The live copy (with the real secret) lives under dataHome, never
+# in the repo — this template carries only the placeholder.
+#
+# `use_default_settings: true` merges these keys over the image's built-in
+# defaults, so we declare ONLY the three things the deep-research provider needs.
+use_default_settings: true
+
+server:
+  # Replaced at runtime by `openssl rand -hex 32` (see scripts/searxng.sh). SearXNG
+  # refuses to start on the literal default, so a real value must be injected.
+  secret_key: "PLACEHOLDER_REPLACED_AT_RUNTIME"
+  # Trap #2: the default limiter throttles/blocks programmatic JSON bursts — which
+  # is exactly the traffic the research agent generates. Off for a localhost-only
+  # instance (not internet-exposed, so no bot-abuse surface to protect).
+  limiter: false
+  public_instance: false
+
+search:
+  # Trap #1: the JSON endpoint the provider calls (`/search?format=json`) 403s
+  # unless `json` is in this list (see src/mastra/lib/search-providers/searxng.ts).
+  formats:
+    - html
+    - json

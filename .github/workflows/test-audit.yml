@@ -1,0 +1,157 @@
+name: Test-quality audit
+# Manual, on-demand mutation-based audit of the test suite. Trigger from the
+# Actions tab: "Test-quality audit" → Run workflow. Produces a GitHub issue with
+# findings; it does NOT gate merges (that is the PR reviewer in ci.yml).
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: "Which tests to audit"
+        required: false
+        default: "all *.test.ts under src/"
+      model:
+        description: "Model — Sonnet 5 (cheaper/faster, more coverage per run) or Opus 4.8 (deeper judgment on gap-vs-dead-code)"
+        type: choice
+        required: false
+        default: claude-sonnet-5
+        options:
+          - claude-sonnet-5   # Sonnet 5
+          - claude-opus-4-8   # Opus 4.8
+      effort:
+        description: "Reasoning effort. Higher = deeper thinking per step (more cost); lower = faster/cheaper."
+        type: choice
+        required: false
+        default: high
+        options:
+          - low
+          - medium
+          - high
+          - xhigh
+          - max
+      max_turns:
+        description: "Cap on Claude turns. BLANK = no cap (bounded by the 30-min job timeout) — lets a whole-suite audit finish. Set a number to cap; a run that hits the cap fails."
+        required: false
+        default: ""
+
+permissions:
+  contents: read   # read the repo; NOT write — the agent mutates only the ephemeral
+                   # working tree and reverts; it must never push source.
+  issues: write    # create the findings issue
+  id-token: write  # claude-code-action fetches a GitHub OIDC token to mint its GH
+                   # App token (its github_token input is empty); without this the
+                   # action aborts with "Could not fetch an OIDC token" before any
+                   # audit runs. The ci.yml reviewer already carries this permission.
+
+jobs:
+  audit:
+    name: Mutation-based test audit
+    runs-on: ubuntu-latest
+    # A whole-suite mutation audit is many model turns; give it room but bound it.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      # The agent runs the suite and per-test mutations, so it needs real deps —
+      # unlike ci.yml's PR reviewer, which only reads pre-built reports.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+
+      # Gate the free-text max_turns input to digits-only BEFORE it reaches
+      # claude_args, so a crafted value ("40 --dangerously-skip-permissions")
+      # can't inject flags. Read via env (never interpolate untrusted input
+      # straight into a run: script — that is itself an injection vector).
+      - name: Validate inputs
+        env:
+          MAX_TURNS_RAW: ${{ github.event.inputs.max_turns }}
+        run: |
+          # `case` globs match the WHOLE string, so a value like
+          # "40\n--dangerously-skip-permissions" is rejected on the embedded
+          # newline. A line-oriented `grep '^[0-9]+$'` would NOT catch that — it
+          # matches the first line ("40") and passes. Empty is allowed: claude_args
+          # falls back to '40'.
+          case "$MAX_TURNS_RAW" in
+            '') ;;
+            *[!0-9]*)
+              echo "::error::max_turns must be a positive integer (got: '$MAX_TURNS_RAW')"
+              exit 1
+              ;;
+          esac
+
+      - name: Run test-quality audit
+        uses: anthropics/claude-code-action@v1
+        env:
+          # `gh` in the agent's Bash tool needs a token to create the issue.
+          GH_TOKEN: ${{ github.token }}
+          SCOPE: ${{ github.event.inputs.scope }}
+        with:
+          # Same subscription-token auth as ci.yml's reviewer. If this secret is
+          # missing/expired the agent stubs out and exits in ~2s — that symptom is
+          # the secret, not the config.
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Reasoning effort is set via the CLAUDE_CODE_EFFORT_LEVEL env var, NOT
+          # the --effort flag: that flag is currently parsed but not propagated to
+          # the API (anthropics/claude-code#41028), so it would be silently ignored.
+          # The `effort` input is a fixed choice list, so interpolating it into this
+          # JSON is injection-safe.
+          settings: |
+            {"env": {"CLAUDE_CODE_EFFORT_LEVEL": "${{ github.event.inputs.effort }}"}}
+          prompt: |
+            REPO: ${{ github.repository }}
+            SCOPE: $SCOPE
+
+            ## RECALIBRATE FIRST
+            This is an agent-built codebase. Read `.claude/rules/the-posture.md`
+            before applying any review heuristic — verbose/plain/commented code is
+            the target, not brevity.
+
+            ## Method
+            Load `.claude/skills/test-quality/SKILL.md` for the principles and the
+            fig-leaf / mock checklists. This is a CI-ADAPTED SERIAL audit — it does
+            NOT follow `workflows/review-at-scale.md`'s parallel region-dispatch or
+            its file deliverable: no subagent-dispatch tool is in `--allowedTools`,
+            and an ephemeral runner has no durable scratchpad, so it works through
+            files serially and writes a GitHub issue directly. That means the suite
+            size matters — step 4's prioritize-and-report-skips rule is the guard
+            against burning the turn budget before finishing. The core discipline is
+            EMPIRICAL mutation, not reading:
+
+            1. `npx vitest run` once — establish the green baseline.
+            2. Run the Tier-1 pre-screen:
+               `bash .claude/skills/test-quality/scripts/check-test-quality.sh src/`
+            3. For each test file in SCOPE, read it AND its source. For each guard,
+               mutate the source (delete a branch / swap an operator) with Edit, run
+               just that file with `npx vitest run <file>`, confirm it goes RED, then
+               `git checkout -- <file>` to revert. A mutation that stays GREEN is
+               EITHER a test gap OR dead/redundant code — distinguish before
+               reporting (principle 5). A surviving mutation is a receipt, not a
+               guess.
+            4. If you approach the turn budget, prioritize the highest-risk modules
+               (stateful/concurrency/parsing over pure formatters) and explicitly
+               list which files you did NOT reach. Do not silently truncate.
+
+            ## Output — create ONE issue
+            Create a single GitHub issue with the findings:
+            `gh issue create --title "Test-quality audit: <ISO date>" --body "<markdown>"`
+            (This workflow is manual, so a fresh issue per run is fine.) The body
+            must lead with a receipts table (module | mutation | result), then each
+            finding as: `file:line` — the mutation that survived — severity — a
+            one-line fix. State the scope you covered and any files skipped. A clean
+            audit is still a finding: if nothing survived, say so and list what was
+            mutation-checked.
+          # max_turns: when set, the "Validate inputs" step above has gated it to
+          # digits-only, so it can only expand to a number here — never injected
+          # flags, regardless of how the action parses claude_args (shell vs argv).
+          # When BLANK the --max-turns flag is OMITTED entirely and the audit runs
+          # uncapped (the 30-min job timeout is the backstop); this is what lets a
+          # whole-suite audit finish and write its issue instead of being killed
+          # mid-run at an arbitrary cap. A cap that IS set and hit stays a hard
+          # failure — that surfaces that the budget or scope needs tuning.
+          # --model comes from the `model` choice input (fixed to the two IDs
+          # below, so no injection risk). Effort is set separately via settings.env
+          # above, not here (the --effort flag is not propagated — see that note).
+          claude_args: |
+            --model ${{ github.event.inputs.model }}
+            ${{ github.event.inputs.max_turns && format('--max-turns {0}', github.event.inputs.max_turns) || '' }}
+            --allowedTools "Read,Grep,Glob,Edit,Bash(npx vitest run:*),Bash(npm test:*),Bash(bash .claude/skills/test-quality/scripts/check-test-quality.sh:*),Bash(git checkout:*),Bash(git diff:*),Bash(git status:*),Bash(gh issue create:*)"

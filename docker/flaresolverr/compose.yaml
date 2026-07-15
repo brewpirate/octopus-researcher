@@ -1,0 +1,33 @@
+# Local FlareSolverr instance for tier-2 retrieval (issue #44).
+#
+# FlareSolverr runs a real, undetected Chromium that solves the Cloudflare JS
+# challenge tier-1 (plain fetch, src/mastra/lib/fetch.ts) cannot pass. The
+# `fetch_url` tool escalates a challenged URL here when `fetch.flaresolverr.enabled`
+# is set; FlareSolverr returns the solved HTML for the shared extraction pipeline.
+#
+# Self-hosted + free: nothing leaves the operator's box and no API key is needed,
+# so it fits the shareable "docker + free services only" default (opt-in because it
+# is a heavier dependency than a plain HTTP GET).
+#
+# Version is PINNED (not :latest) on purpose: Cloudflare-solving behavior is
+# version-sensitive, and the shareable stack must be reproducible — everyone who
+# clones gets the exact solver the spike validated (v3.5.0).
+#
+# Start/stop via `npm run flaresolverr:up` / `:down` (scripts/flaresolverr.sh),
+# which adds a readiness probe. A bare `docker compose up` works too — unlike
+# SearXNG this service needs no generated config.
+name: deep-research-flaresolverr
+
+services:
+  flaresolverr:
+    image: ghcr.io/flaresolverr/flaresolverr:v3.5.0
+    container_name: deep-research-flaresolverr
+    ports:
+      # Host FLARESOLVERR_PORT (default 8191) -> the image's fixed internal 8191.
+      # 8191 is the endpoint in config.defaults.toml [fetch.flaresolverr].url.
+      - "${FLARESOLVERR_PORT:-8191}:8191"
+    environment:
+      - "LOG_LEVEL=${FLARESOLVERR_LOG_LEVEL:-info}"
+    # Persistent service: survive host/daemon restarts until an explicit
+    # `flaresolverr:down`. It is NOT tied to any CLI process lifecycle.
+    restart: unless-stopped

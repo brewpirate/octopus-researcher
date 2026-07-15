@@ -1,0 +1,123 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "assist": {
+    "actions": {
+      "source": {
+        "noDuplicateClasses": "on",
+        "organizeImports": "on"
+      }
+    },
+    "enabled": true
+  },
+  "files": {
+    "includes": [
+      "**",
+      "!!**/dist",
+      "!!**/node_modules",
+      "!!.local",
+      "!!.mastra",
+      "!!.workspace",
+      "!!.data",
+      "!!spikes",
+      "!!**/.worktrees",
+      "!!.claude/worktrees",
+      "!!.biome-plugins",
+      "!!**/__fixtures__",
+      "!!.agents",
+      "!!**/*.test.ts"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "semicolons": "asNeeded"
+    }
+  },
+  "css": {
+    "parser": {
+      "cssModules": false,
+      "tailwindDirectives": true
+    }
+  },
+  "json": {
+    "formatter": {
+      "enabled": false
+    },
+    "linter": {
+      "enabled": false
+    }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "complexity": {
+        "noUselessTernary": "error",
+        "noUselessTypeConstraint": "error",
+        "noExcessiveNestedTestSuites": "error",
+        "useSimplifiedLogicExpression": "error",
+        "noImplicitCoercions": "error",
+        "noUselessStringConcat": "error",
+        "useMaxParams": "error"
+      },
+      "suspicious": {
+        "noConsole": "warn",
+        "noUnknownAtRules": "error",
+        "noTsIgnore": "error",
+        "useAwait": "off"
+      },
+      "style": {
+        "noNestedTernary": "error",
+        "useNodejsImportProtocol": "off",
+        "useNumericSeparators": "error",
+        "useThrowOnlyError": "error",
+        "noProcessEnv": "error",
+        "useThrowNewError": "error"
+      },
+      "nursery": {
+        "useSortedClasses": "error",
+        "noFloatingPromises": "error",
+        "useExhaustiveSwitchCases": "error",
+        "useExplicitType": "warn"
+      },
+      "performance": {
+        "noReExportAll": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": [
+        "src/**/*.ts",
+        "eval/**/*.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noProcessEnv": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/**/*.ts",
+        "!src/**/*.test.ts"
+      ],
+      "plugins": [
+        "./.biome-plugins/naming.grit"
+      ]
+    }
+  ],
+  "vcs": {
+    "clientKind": "git",
+    "defaultBranch": "main",
+    "enabled": true,
+    "useIgnoreFile": true
+  }
+}

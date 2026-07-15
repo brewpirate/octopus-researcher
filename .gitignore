@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.mastra/
+.env
+*.log
+octopus.db
+octopus.db-shm
+octopus.db-wal

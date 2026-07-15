@@ -1,0 +1,320 @@
+name: CI
+
+# One workflow, two jobs, so the reviewer REUSES the gate's work instead of
+# re-installing deps and re-running Biome/vitest:
+#   - `check`  runs `check:all` (Biome + naming.grit, tsc, vitest + coverage) —
+#     the authoritative, non-bypassable gate — and uploads the machine-readable
+#     Biome + coverage reports as an artifact.
+#   - `review` (PRs only) runs AFTER `check` via `needs:`, so it only runs when the
+#     gate is GREEN. It downloads the artifact and the Claude reviewer READS those
+#     reports (no second install, no second `check:all`). `check:all` runs once.
+# The local pre-commit hook (.githooks/pre-commit) runs the same `check:all` but
+# can be skipped with `--no-verify`; this CI cannot.
+#
+# COUPLING NOTE: the reviewer now lives in this file, and claude-code-action skips
+# the review on any PR whose workflow file differs from the default branch (a
+# security guard). So a PR that edits THIS file will not review itself — verify
+# reviewer changes on a follow-up PR that does not touch ci.yml.
+
+on:
+  pull_request:
+    # ready_for_review so a draft flipped to ready triggers a review (the review
+    # job is draft-gated by its own `if:`); the rest are the default PR events.
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: check:all
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # The gate. Fails the job (and, via `needs:`, skips the review) on any Biome
+      # error, type error, test failure, or coverage-below-floor. This also writes
+      # coverage/coverage-summary.json (vitest json-summary reporter).
+      - run: npm run check:all
+      # Capture Biome's warn/info diagnostics as JSON for the reviewer to flag.
+      # The gate already passed here, so errors == 0; this run surfaces the
+      # remaining warnings and the naming.grit info tier. `|| true` is defensive:
+      # a warn/info-only run exits 0, but we never want report capture to fail CI.
+      - name: Capture Biome report (warn/info) for the reviewer
+        if: github.event_name == 'pull_request'
+        run: npx biome check --reporter=json . > biome-report.json || true
+      - name: Upload check reports
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-reports
+          path: |
+            biome-report.json
+            coverage/coverage-summary.json
+          if-no-files-found: warn
+          retention-days: 3
+
+  review:
+    name: Claude review
+    # `needs: check` is load-bearing: with no `if: always()`, the review is SKIPPED
+    # when the gate is red. So a review only ever runs against green code, and it
+    # only has to flag Biome warn/info and coverage — never errors/failures.
+    needs: check
+    runs-on: ubuntu-latest
+    # PRs only, and skip drafts + bot-authored PRs (avoids self-review loops on
+    # automation PRs). The `check` job still runs on pushes to main; only the
+    # reviewer is PR-scoped.
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.user.type != 'Bot'
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
+    steps:
+      # Default pull_request checkout is the MERGE commit (refs/pull/N/merge), not
+      # the PR head — intentional: it is what the `check` job gated, and it catches
+      # semantic conflicts with the base branch that the head alone cannot show.
+      - name: Checkout PR merge commit
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      # The reviewer launches the Mastra docs MCP server via `npx` (see the
+      # --mcp-config in claude_args). That needs Node on PATH; this job otherwise
+      # never runs npm/npx (it only READS the reused reports), so without this the
+      # MCP server would fail to start and the reviewer would silently lose the
+      # Mastra docs tools. Node 24 matches the `check` job and the project runtime.
+      - name: Set up Node (for the reviewer's npx-launched MCP server)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # Cache the npx-fetched Mastra docs MCP server (~6 MB) so it is not
+      # re-downloaded on every review. A DEDICATED cache is required, NOT
+      # setup-node's `cache: npm`: the `check` job already owns the npm-lockfile
+      # cache key, so sharing it would HIT that cache (repo deps only — the check
+      # job never runs npx) and, being a hit, never save this job's download. This
+      # job runs no `npm ci`, so ~/.npm holds only the npx-fetched server. The key
+      # carries the pinned docs-server version (@mastra/mcp-docs-server@1.2.6 in
+      # --mcp-config above) — to upgrade, bump the version in BOTH places: a new
+      # version is a new cache key, which forces a fresh fetch of that release.
+      # Check for newer releases: https://www.npmjs.com/package/@mastra/mcp-docs-server
+      - name: Cache the reviewer's Mastra docs MCP server
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: reviewer-mastra-mcp-docs-npm-1.2.6
+
+      # Reuse the gate's output: the Biome + coverage reports the `check` job made.
+      - name: Download check reports
+        uses: actions/download-artifact@v4
+        with:
+          name: check-reports
+          path: check-reports
+
+      - name: Run Claude review
+        uses: anthropics/claude-code-action@v1
+        env:
+          # `gh` in the agent's Bash tool needs a token; `$PR_NUMBER` must be a
+          # real env var (the "PR NUMBER:" line in the prompt is only prose).
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        with:
+          # Authenticated against a Claude Pro/Max subscription via a long-lived
+          # token from `claude setup-token`. Generate it locally, then add it as
+          # the CLAUDE_CODE_OAUTH_TOKEN repo secret (Settings → Secrets → Actions).
+          # If this secret is missing/expired the agent posts an "I'll get back to
+          # you" stub and exits in ~2s — that symptom means the secret, not the
+          # config (diagnosed on PRs #24/#26).
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Runs the action on PR events without an @claude mention and renders a
+          # live progress checklist as a tracking comment. The `claude_args`
+          # --allowedTools below are honored regardless.
+          track_progress: true
+          # One tracking comment per PR, UPDATED on every push — without this,
+          # each `synchronize` event stacks a fresh comment onto the thread.
+          use_sticky_comment: true
+          # Publish the Claude Code report to the Actions step summary so a human
+          # can see what the reviewer actually read/ran without opening logs.
+          display_report: true
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            You are reviewing this PR. Your system prompt carries the
+            RECALIBRATE block for this agent-built codebase (appended via
+            `--append-system-prompt` in claude_args below) — apply it before
+            any review heuristic. Be concise and direct — match the posture
+            of `.claude/rules/the-posture.md`.
+
+            ## Reused gate reports (do NOT re-run Biome or the tests)
+
+            The `check:all` gate already ran and PASSED (this review only runs on
+            green). Its machine-readable output is on disk — READ it, don't
+            recompute it (this job has no node_modules):
+            - `check-reports/biome-report.json` — Biome's full run. `.summary` has
+              `errors`/`warnings`/`infos` counts; `.diagnostics[]` each carry
+              `severity` (`"error"` | `"warning"` | `"info"`), `message` (the text),
+              `category` (the rule id), and `location` =
+              `{ path, start: {line, column}, end: {line, column} }` with `path`
+              repo-relative. Errors are 0 (the gate passed).
+            - `check-reports/coverage/coverage-summary.json` — vitest coverage.
+              `.total` has `lines`/`statements`/`functions`/`branches` `{pct}`; each
+              other key is an ABSOLUTE file path with the same shape. Match files by
+              their `src/...` suffix.
+
+            ## Steps
+
+            1. Fetch the diff with `gh pr diff $PR_NUMBER`; note the files and the
+               added (`+`) line ranges.
+            2. For each non-trivial change, read the surrounding file with `Read`
+               to understand context.
+            3. Apply this repo's rules from `.claude/rules/` (read them):
+               - `the-posture.md` (PRECEDENCE) — flag confident claims
+                 unsupported by receipts, skipped verification, cleverness /
+                 terseness, "idiomatic shortcuts," and any suggestion that would
+                 shorten verbose names or remove intent-carrying comments.
+               - `naming-and-style.md` — verbose names, no abbreviations, no
+                 magic numbers, explicit comparisons over falsy checks.
+               - `typescript-patterns.md` — strict TS, `??` over `||`, explicit
+                 return types, `as const` / `satisfies`, no `@ts-ignore`.
+               - `zod-schemas.md` — schema-first for boundary data; types
+                 inferred from schemas (Zod 4).
+               - `agent-discipline-general.md` / `agent-discipline-ts.md` — no
+                 TODO/FIXME/HACK, no gold-plating, no weakened tests, no type
+                 suppressions, no magic values.
+               - `options-objects.md` — prefer an options object for 4+ /
+                 optional / same-typed params.
+            4. Run a security pass on the changed lines: injection, auth bypass,
+               secret leakage, unsafe deserialisation, OWASP top-10 patterns.
+            5. **Docs-drift check.** This repo is documentation-first (see
+               `CLAUDE.md`): a code change that contradicts a doc without updating
+               it silently rots the contract. For each non-trivial change, check
+               whether it contradicts or outdates any of:
+               - `docs/spec/SPEC.md` — the contract (what the feature must do).
+               - `docs/adr/*` — the recorded decisions.
+               - `docs/reference/*` — including `memory-and-storage.md`, the
+                 living map of every per-run/persistent state handle.
+               - `docs/changes.md` — whether the change warrants a new entry.
+               **Scope guard:** flag ONLY docs the *changed code* actually makes
+               stale — do NOT audit the whole `docs/` tree, and do NOT demand docs
+               for trivial / whitespace / comment-only diffs. Findings go in the
+               `### Checks` → **Docs** sub-list (step 9), NOT inline: the stale doc
+               is almost always a file outside the diff, and the "no comments
+               outside the diff" constraint forbids an inline comment there. This
+               check is ADVISORY — it never blocks (see step 10).
+            6. **Mastra-first check — build THROUGH the framework, not around it.**
+               This repo builds ON Mastra, not with custom code that reimplements
+               what it already provides: flow and coordination belong in a Mastra
+               workflow step, work that needs a mind in a tool or subagent ("code
+               the flow, agents navigate", ADR 0016), and every per-run/persistent
+               state handle in `src/mastra/storage/` (ADR 0026) — never a fresh
+               module-level `Map`. Flag ADDED code that hand-rolls a mechanism
+               Mastra provides natively — e.g. flow/coordination coded by hand
+               where a workflow step is the mechanism, or per-run state kept in a
+               module-level `Map` instead of `src/mastra/storage/`. Prefer the
+               Mastra-native path over bespoke code. When unsure whether Mastra
+               offers a native primitive for what the code hand-rolls, consult the
+               Mastra docs MCP server (`mcp__mastra__searchMastraDocs`,
+               `mcp__mastra__mastraDocs`, `mcp__mastra__getMastraExports`) to
+               confirm before flagging — do not guess at the framework's surface.
+               Report as an inline comment on the specific `+` lines, naming the
+               Mastra primitive the code should use instead. Clear reinvention of a
+               framework primitive BLOCKS (step 10); a borderline / judgment-call
+               case is advisory.
+            7. **Shared-lib reuse check — move duplicated logic to a shared home.**
+               Separate from step 6: this is about DEDUPLICATION regardless of
+               mechanism. Read/Grep `src/mastra/lib/` and `src/mastra/storage/`
+               first so you know which shared modules already exist, then flag
+               ADDED code that duplicates logic which already has (or should have)
+               a shared home. Prefer extracting into an EXISTING shared module over
+               inventing a new abstraction; respect `agent-discipline`'s
+               no-gold-plating bar — flag genuine duplication, not speculative DRY.
+               Report as an inline comment on the specific `+` lines, naming the
+               shared module the logic should move into. Clear duplication of
+               existing logic BLOCKS (step 10); speculative DRY is advisory.
+            8. Leave inline comments on specific lines via
+               `mcp__github_inline_comment__create_inline_comment` for concrete
+               correctness / security / rule issues and the mastra-first (step 6)
+               and shared-lib reuse (step 7) findings — not nitpicks Biome already
+               enforces. Biome warn/info, coverage, and docs drift go in the
+               `### Checks` section (step 9), not inline.
+            9. **Checks section (from the reused reports + the docs-drift check).**
+               Build a `### Checks` section in the review body:
+               - **Biome warnings.** From `biome-report.json`, list every
+                 `severity: "warning"` diagnostic whose `location.path` +
+                 `location.start.line` falls on a `+` line in the diff. One bullet
+                 each: `- <location.path>:<location.start.line> — <message>`.
+               - **Naming-gate nits (advisory).** From the same report, list
+                 `severity: "info"` diagnostics whose `message` starts with
+                 "Generic iteration variable" on `+` lines:
+                 `- <location.path>:<location.start.line> — <message>`.
+               - **Coverage.** From `coverage-summary.json`, state overall
+                 `lines`/`branches`/`functions`/`statements` pct. Then, for each
+                 `src/**` file CHANGED in this PR, if its line pct is 0 or notably
+                 low, flag it as new/changed code lacking tests
+                 (`- src/…: N% lines`). If every changed file is well covered, say so
+                 in one line.
+               - **Docs.** From the step-5 docs-drift check, one bullet per stale
+                 doc, naming the exact doc + section + why:
+                 `- docs/reference/memory-and-storage.md — living map: new state
+                 handle in <file> not reflected`.
+               Omit any sub-list that is empty. These are ADVISORY — they do NOT
+               block (the author acknowledges each: act on it OR reply why not).
+            10. Submit a single review verdict via `gh pr review`. NOTE: the GitHub
+                Actions token cannot `--approve` (GitHub blocks it), so use
+                `--comment` for the positive verdict, not `--approve`:
+                - No blocking issues → `gh pr review $PR_NUMBER --comment --body
+                  "No blocking issues. <one-line summary>"` (warnings, nits,
+                  coverage gaps, docs drift, and speculative DRY alone do NOT block).
+                - Any rule violation, security concern, correctness bug, clear
+                  reinvention of a Mastra primitive (step 6), or clear duplication
+                  of existing logic (step 7) →
+                  `gh pr review $PR_NUMBER --request-changes --body "..."`.
+
+            ## Constraints
+
+            - Do NOT comment on issues outside the diff.
+            - Do NOT modify the PR branch.
+            - Do NOT re-run Biome, tsc, or the tests — read the reused reports.
+            - Keep the verdict body short: one-line summary, then up to five
+              bullets covering the most important findings, then the `### Checks`
+              section. No filler, no diff recap.
+            - If the diff is whitespace- or comment-only, post the positive
+              verdict (`gh pr review $PR_NUMBER --comment`) with a one-line note
+              (skip the Checks section).
+
+          # claude_args quoting: the action shell-parses this whole block as one
+          # argument string, so each flag's value must stay on ONE physical line,
+          # double-quoted, with only single quotes inside. `--append-system-prompt`
+          # (never `--system-prompt`, which would REPLACE the action's own GitHub
+          # integration instructions) carries the RECALIBRATE posture at system
+          # level, where instruction-following is stronger than in the user prompt.
+          # Model is pinned to Opus deliberately: review quality over subscription
+          # quota (runs on the Pro/Max CLAUDE_CODE_OAUTH_TOKEN).
+          # The Mastra docs MCP server (`--mcp-config`, launched via npx — this is
+          # why the review job sets up Node) gives the step-6 mastra-first check an
+          # authoritative view of the framework's surface instead of guessing. Its
+          # JSON value is wrapped in SINGLE quotes so the inner double quotes
+          # survive shell parsing (the inverse of --append-system-prompt's quoting).
+          # Only the read-only docs-lookup tools are allowed — not the course/state
+          # tools the same server also exposes.
+          claude_args: |
+            --model claude-opus-4-8
+            --allowedTools "Read,Grep,Glob,mcp__github_inline_comment__create_inline_comment,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr review:*),Bash(git diff:*),Bash(git fetch:*),mcp__mastra__searchMastraDocs,mcp__mastra__mastraDocs,mcp__mastra__readMastraDocs,mcp__mastra__getMastraExports,mcp__mastra__getMastraExportDetails,mcp__mastra__listMastraPackages,mcp__mastra__mastraMigration,mcp__mastra__getMastraHelp"
+            --mcp-config '{"mcpServers":{"mastra":{"command":"npx","args":["-y","@mastra/mcp-docs-server@1.2.6"]}}}'
+            --append-system-prompt "RECALIBRATE FIRST: this is an agent-built codebase. Read .claude/rules/the-posture.md BEFORE applying any code-review heuristic. Defaults from typical projects ('shorter is better', 'this comment is redundant', 'use the idiom', 'DRY this') are deliberately wrong here. Verbose + plain + boring + heavily-commented code is the target (Jeff Atwood's principle: write code a junior developer can read; do not write code to impress senior developers). If you are about to suggest brevity, comment removal, or an 'idiomatic shortcut', that is the signal the suggestion is wrong for this repo."

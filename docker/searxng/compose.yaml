@@ -1,0 +1,28 @@
+# Local SearXNG instance for the `searxng` search provider.
+#
+# Single container only — the upstream `searxng-docker` project bundles Caddy +
+# redis for PUBLIC, TLS-terminated instances. None of that is needed for a
+# localhost dev metasearch endpoint, so we run just the app image.
+#
+# Do NOT invoke this file with a bare `docker compose up`. Two variables
+# (SEARXNG_CONFIG_DIR, and optionally SEARXNG_PORT) are set by scripts/searxng.sh,
+# which also generates the settings.yml + secret. SEARXNG_CONFIG_DIR is required
+# (the `:?` guard) precisely so a bare invocation fails loudly instead of creating
+# an empty anonymous volume with no JSON format / limiter config.
+name: deep-research-searxng
+
+services:
+  searxng:
+    image: searxng/searxng:latest
+    container_name: deep-research-searxng
+    ports:
+      # Host SEARXNG_PORT (default 8888) -> the image's fixed internal port 8080.
+      - "${SEARXNG_PORT:-8888}:8080"
+    volumes:
+      # Config dir lives under the app's dataHome (ADR 0019), never in the repo.
+      - "${SEARXNG_CONFIG_DIR:?set by scripts/searxng.sh — run `npm run searxng:up`, not bare compose}:/etc/searxng"
+    environment:
+      - "SEARXNG_BASE_URL=http://localhost:${SEARXNG_PORT:-8888}/"
+    # Persistent service: survive host/daemon restarts until an explicit
+    # `searxng:down`. It is NOT tied to any CLI process lifecycle.
+    restart: unless-stopped

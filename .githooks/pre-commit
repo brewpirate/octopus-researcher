@@ -1,0 +1,6 @@
+#!/bin/sh
+# Pre-commit gate — runs the full check:all (biome + tsc + vitest + coverage),
+# the single source of "green" (scripts/gate.ts). Wired via core.hooksPath, set
+# by the package.json `prepare` script on `npm install`. For a deliberate
+# work-in-progress commit, bypass with `git commit --no-verify`.
+npm run check:all

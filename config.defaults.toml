@@ -1,0 +1,92 @@
+# Deep Research — default configuration (COMMITTED, safe, NO secrets).
+#
+# Machine-specific values (real endpoints, provider names, task assignment) belong
+# in config.local.toml, which overrides these and is gitignored. Secrets never live
+# in either file — a provider names an env var via `apiKeyEnv`; the key value stays
+# in .env. Config FIELD keys are camelCase; provider names and quota keys (tool
+# names) are identifiers, left exactly as written.
+
+[paths]
+dataHome   = "~/.deep-research-ts"   # everything writes under here (leading ~ expands to home)
+reportsDir = "output"                # filed reports; relative -> under dataHome (ADR 0024)
+
+[loop]
+maxResearchIterations  = 4           # hard cap on research passes (ADR 0016)
+maxSearcherSteps       = 10          # per-pass Searcher bound; the loop on/off dial
+maxSynthesizeSteps     = 8
+maxAnalyzerSteps       = 12
+maxAnalyzerDelegations = 20
+maxCoverageLines       = 20          # coverage lines shown to the Searcher
+
+[quotas]                             # per-run tool-call budgets (keys are tool names)
+web_search = 10
+fetch_url  = 20
+think_tool = 30
+mastra_workspace_read_file  = 60
+mastra_workspace_grep       = 60
+mastra_workspace_list_files = 30
+mastra_workspace_write_file = 30
+mastra_workspace_edit_file  = 20
+agent-searcher = 20
+agent-analyzer = 40
+
+[search]
+providerOrder = ["tavily", "brave", "searxng", "ddg"]
+maxResults    = 5
+# Per-provider wiring goes in config.local.toml. Secret providers name an env var
+# (value in .env): `[search.providers.tavily] apiKeyEnv = "TAVILY_API_KEY"`.
+# searxng's credential is a non-secret local URL, so it is held inline instead:
+#   [search.providers.searxng]
+#   baseUrl = "http://localhost:8888"   # run `npm run searxng:up` to start it
+
+[fallback]
+maxRetries = 1                       # retries against one provider before the next in a chain
+
+# Tier-2 retrieval (issue #44). When tier-1 (plain fetch) hits a Cloudflare JS
+# challenge, escalate to a self-hosted FlareSolverr container that solves it and
+# returns the real HTML. Off by default so the stack runs without the extra
+# container; to enable, run `npm run flaresolverr:up` then set enabled = true in
+# config.local.toml. FlareSolverr is FREE + self-hosted (fits the shareable
+# docker-only default); it is retrieval only — solved HTML flows through the same
+# extraction pipeline as tier-1.
+[fetch.flaresolverr]
+enabled      = false
+url          = "http://localhost:8191"
+maxTimeoutMs = 60000                 # FlareSolverr per-URL solve budget (its maxTimeout)
+
+# Report profiles (ADR 0024). One MVP profile; add more (business, technical…)
+# here later with no code change. `sections` are the exact `##` headings the
+# report must contain, in order. Gaps/Follow-ups are filled from the evaluator.
+[reports]
+defaultProfile = "standard"
+
+[reports.profiles.standard]
+description  = "General-purpose cited research report."
+sections     = ["Summary", "Findings", "Sources", "Gaps", "Follow-ups"]
+instructions = """
+Write a clear, cited research report from the findings provided.
+- Summary: the direct answer, up front, a few sentences.
+- Findings: the substance, organized; every claim carries its inline citation.
+- Sources: every source as `- **[Title](URL)**` with its full URL.
+- Gaps: what the research could NOT establish, and why. Use the provided gap
+  assessment verbatim in spirit; if there are none, write "None identified."
+- Follow-ups: concrete next research angles left out of scope; from the gap
+  assessment. If there are none, write "None identified."
+Be honest: report only what the findings support, and state limits plainly
+rather than padding.
+"""
+
+# A minimal default provider so these defaults validate on their own. A real
+# deployment overrides the registry and task assignment in config.local.toml.
+[providers.local]
+kind      = "openai-compatible"
+baseUrl   = "http://localhost:8080/v1"
+model     = "local-model"
+apiKeyEnv = "LOCAL_API_KEY"
+
+[tasks]                              # a list is a fallback chain: primary first
+searcher    = ["local"]
+analyzer    = ["local"]
+evaluator   = ["local"]
+synthesizer = ["local"]
+judge       = ["local"]

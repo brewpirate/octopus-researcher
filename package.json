@@ -1,0 +1,38 @@
+{
+  "name": "octopus-researcher",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "description": "Octopus — differentiated research system (v2)",
+  "scripts": {
+    "dev": "mastra dev",
+    "build": "mastra build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "lint:fix": "biome check --write",
+    "format": "biome format --write",
+    "lint": "biome check",
+    "test:coverage": "vitest run --coverage",
+    "test:watch": "vitest",
+    "check:all": "tsx scripts/gate.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/openai-compatible": "^3.0.10",
+    "@mastra/core": "^1.50.1",
+    "@mastra/langfuse": "^1.4.3",
+    "@mastra/libsql": "^1.16.0",
+    "@mastra/observability": "^1.16.0",
+    "@mastra/tavily": "^1.1.0",
+    "smol-toml": "^1.7.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.3",
+    "@types/node": "^26.1.1",
+    "@vitest/coverage-v8": "^4.1.10",
+    "mastra": "^1.18.2",
+    "tsx": "^4.23.1",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.10"
+  }
+}
