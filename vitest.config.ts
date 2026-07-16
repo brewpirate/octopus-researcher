@@ -23,6 +23,9 @@ export default defineConfig({
         'src/mastra/tools/retrieval.fixture.ts',
         'eval/benchmark.ts',
         'eval/harness.ts',
+        'eval/experiment.ts',
+        'eval/seed-langfuse.ts',
+        'eval/seed-simpleqa.ts',
       ],
       // Starting floor — set to hold current green and ratchet upward as the
       // suite grows. Tune the numbers as coverage of the logic layer increases.

@@ -75,7 +75,19 @@ describe('deterministic eval scorers', () => {
   })
 
   it('reports ungradeable when ground truth is not locked', () => {
-    expect(scoreRung({ text: 'anything' }, rung('E5')).gradeable).toBe(false) // count TBD
-    expect(scoreRung({ text: 'anything' }, rung('E2')).gradeable).toBe(false) // judge, needs model
+    // Synthetic null-GT rung: the ungradeable path must not depend on which
+    // ladder rungs happen to be locked at any given time.
+    const unlocked: EvalRung = {
+      id: 'X',
+      question: 'q',
+      effort: 'low',
+      answerType: 'fact',
+      scorer: 'exact-match',
+      groundTruth: null,
+      expected: '',
+    }
+    expect(scoreRung({ text: 'anything' }, unlocked).gradeable).toBe(false)
+    // A judge rung is ungradeable without a model, regardless of ground truth.
+    expect(scoreRung({ text: 'anything' }, rung('E2')).gradeable).toBe(false)
   })
 })

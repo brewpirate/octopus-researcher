@@ -18,11 +18,13 @@
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.10",
+    "@langfuse/client": "^5.9.1",
     "@mastra/core": "^1.50.1",
     "@mastra/langfuse": "^1.4.3",
     "@mastra/libsql": "^1.16.0",
     "@mastra/observability": "^1.16.0",
     "@mastra/tavily": "^1.1.0",
+    "csv-parse": "^7.0.1",
     "smol-toml": "^1.7.0",
     "zod": "^4.4.3"
   },
