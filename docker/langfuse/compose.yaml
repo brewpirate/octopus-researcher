@@ -39,12 +39,6 @@ services:
         condition: service_healthy
     ports:
       - 127.0.0.1:3030:3030
-    sysctls:
-      # Langfuse :3 SSRF guard on LLM-connection baseURLs rejects IPv4-mapped-IPv6
-      # (::ffff:x.x.x.x) — the form glibc returns first — flagging every public LLM
-      # host (openai/anthropic/openrouter) as "Blocked IP". Disabling IPv6 makes the
-      # resolver hand the guard a bare public IPv4, which it accepts. (bug #13097)
-      - net.ipv6.conf.all.disable_ipv6=1
     environment: &langfuse-worker-env
       DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:postgres@postgres:5432/postgres} # CHANGEME
       SALT: ${SALT:-mysalt} # CHANGEME
@@ -74,8 +68,11 @@ services:
       REDIS_PORT: ${REDIS_PORT:-6379}
       REDIS_AUTH: ${REDIS_AUTH:-myredissecret} # CHANGEME
       REDIS_TLS_ENABLED: ${REDIS_TLS_ENABLED:-false}
-      # Belt-and-suspenders with the ipv6-disable sysctl above: prefer IPv4 in Node.
-      NODE_OPTIONS: ${NODE_OPTIONS:---dns-result-order=ipv4first}
+      # SSRF guard on LLM-connection baseURLs blocks all external hosts (it
+      # mis-classifies the resolved IPv6/mapped address). Whitelist the judge
+      # gateway host so it bypasses the deny-list — LANGFUSE_LLM_CONNECTION_WHITELISTED_*
+      # (upstream PR #13073, checked before the block; needs >= 3.x). (bug #13097)
+      LANGFUSE_LLM_CONNECTION_WHITELISTED_HOST: ${LANGFUSE_LLM_CONNECTION_WHITELISTED_HOST:-openrouter.ai}
 
   langfuse-web:
     image: docker.io/langfuse/langfuse:3
@@ -84,8 +81,6 @@ services:
     depends_on: *langfuse-depends-on
     ports:
       - 3000:3000
-    sysctls:
-      - net.ipv6.conf.all.disable_ipv6=1
     environment:
       <<: *langfuse-worker-env
       NEXTAUTH_URL: ${NEXTAUTH_URL:-http://localhost:3000}

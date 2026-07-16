@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "type": "module",
   "private": true,
+  "workspaces": ["packages/*"],
   "description": "Octopus — differentiated research system (v2)",
   "scripts": {
     "dev": "mastra dev",
@@ -14,7 +15,11 @@
     "lint": "biome check",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
-    "check:all": "tsx scripts/gate.ts"
+    "check:all": "tsx scripts/gate.ts",
+    "langfuse:up": "tsx --env-file=.env packages/langfuse-setup/src/cli.ts up --manifest eval/langfuse.manifest.ts",
+    "langfuse:provision": "tsx --env-file=.env packages/langfuse-setup/src/cli.ts provision --manifest eval/langfuse.manifest.ts",
+    "langfuse:setup": "tsx --env-file=.env packages/langfuse-setup/src/cli.ts setup --manifest eval/langfuse.manifest.ts",
+    "langfuse:status": "tsx --env-file=.env packages/langfuse-setup/src/cli.ts status --manifest eval/langfuse.manifest.ts"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.10",

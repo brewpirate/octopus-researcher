@@ -1,0 +1,27 @@
+{
+  "name": "langfuse-setup",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Declarative, idempotent Langfuse-as-code: bootstrap the stack from scratch and reconcile LLM connections, evaluators, evaluation rules, and datasets from a typed manifest.",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "bin": {
+    "langfuse-setup": "./src/cli.ts"
+  },
+  "files": [
+    "src",
+    "infra"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@langfuse/client": "^5.9.1",
+    "zod": "^4.4.3"
+  },
+  "peerDependencies": {
+    "tsx": "^4.0.0"
+  }
+}

@@ -53,25 +53,3 @@ export interface ScoreResult {
   score: number // 0..1
   reason: string
 }
-
-export type EvalVerdict = 'PASS' | 'FAIL' | 'UNGRADEABLE' | 'ERROR'
-
-/**
- * The outcome of running one eval rung through the live pipeline and scoring it.
- * Shared by the CLI benchmark and the dashboard "Run evals" button so both
- * render the same graded result.
- */
-export interface EvalRunResult {
-  id: string
-  scorer: ScorerKind
-  verdict: EvalVerdict
-  reason: string
-  outcome: string
-  iterations: number
-  searches: number
-  fetches: number
-  distinctSources: number
-  summary: string
-  expected: string
-  ms: number
-}

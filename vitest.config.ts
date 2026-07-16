@@ -21,10 +21,8 @@ export default defineConfig({
         'src/mastra/agents/**',
         'src/mastra/tools/retrieval.tavily.ts',
         'src/mastra/tools/retrieval.fixture.ts',
-        'eval/benchmark.ts',
-        'eval/harness.ts',
         'eval/experiment.ts',
-        'eval/seed-langfuse.ts',
+        'eval/langfuse.manifest.ts',
         'eval/seed-simpleqa.ts',
       ],
       // Starting floor — set to hold current green and ratchet upward as the

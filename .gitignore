@@ -11,3 +11,5 @@ octopus.db-wal
 config.*.toml
 !config.defaults.toml
 .playwright-mcp
+
+.mcp.json
