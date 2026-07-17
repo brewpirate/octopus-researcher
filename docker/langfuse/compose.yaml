@@ -68,6 +68,11 @@ services:
       REDIS_PORT: ${REDIS_PORT:-6379}
       REDIS_AUTH: ${REDIS_AUTH:-myredissecret} # CHANGEME
       REDIS_TLS_ENABLED: ${REDIS_TLS_ENABLED:-false}
+      # SSRF guard on LLM-connection baseURLs blocks all external hosts (it
+      # mis-classifies the resolved IPv6/mapped address). Whitelist the judge
+      # gateway host so it bypasses the deny-list — LANGFUSE_LLM_CONNECTION_WHITELISTED_*
+      # (upstream PR #13073, checked before the block; needs >= 3.x). (bug #13097)
+      LANGFUSE_LLM_CONNECTION_WHITELISTED_HOST: ${LANGFUSE_LLM_CONNECTION_WHITELISTED_HOST:-openrouter.ai}
 
   langfuse-web:
     image: docker.io/langfuse/langfuse:3
@@ -94,7 +99,7 @@ services:
       LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_INIT_USER_PASSWORD:-}
 
   clickhouse:
-    image: docker.io/clickhouse/clickhouse-server
+    image: docker.io/clickhouse/clickhouse-server:26.6.1.1193
     container_name: deep-research-langfuse-clickhouse
     restart: unless-stopped
     user: "101:101"
@@ -105,6 +110,7 @@ services:
     volumes:
       - langfuse_clickhouse_data:/var/lib/clickhouse
       - langfuse_clickhouse_logs:/var/log/clickhouse-server
+      - ./clickhouse-analyzer.xml:/etc/clickhouse-server/users.d/zzz-analyzer.xml:ro
     ports:
       - 127.0.0.1:8123:8123
       - 127.0.0.1:9000:9000

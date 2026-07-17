@@ -19,5 +19,8 @@ Design docs for the next-generation research system (successor to `deep-research
 | 07 | **Research Levels** | Triage + Tiers 1/2/3 — the differentiation core |
 | 08 | **Decisions** | Status-tagged decision records (D#) |
 | 09 | **Hypotheses** | Bets ledger + how each gets killed |
+| 10 | **Evaluation** | Question ladder (`Baseline Questions`) + the as-built measurement pipeline — harness, deterministic scorers, LLM judges, Langfuse-as-code (`Eval Pipeline`) |
 | 99 | **Findings** | Receipts-backed v1 code inventory + session evidence |
+
+**Reproducibility.** The eval substrate — Langfuse LLM connection, judge evaluators, evaluation rules, datasets, and the pinned/hardened self-hosted stack — is **code**: declared in `eval/langfuse.manifest.ts`, reconciled by the `packages/langfuse-setup` package (`npm run langfuse:setup` from scratch, `npm run langfuse:provision` against a running instance). See Decisions **D12–D15** and `10 Evaluation/Eval Pipeline.md`.
 

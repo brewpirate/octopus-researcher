@@ -5,9 +5,9 @@ import type { EvalRung } from './types.ts'
  * Built so a bare harness PASSES the bottom rungs and FAILS the top rungs in
  * distinct ways — each restraint later added must recover a specific rung.
  *
- * Only E0 / E3 / E7 have LOCKED ground truth (doc "Ground-truth status" table).
- * E1 / E2 / E4 / E5 / E6 carry the question but `groundTruth: null` until locked
- * (E4 wording is locked; its count still needs roll-call research).
+ * LOCKED ground truth: E0, E1, E3, E4, E5, E6, E7. Pending: E2 (open-ended; LLM-judge
+ * rubric TBD). A rung stays `groundTruth: null` until its answer + source are locked
+ * (doc rule #3).
  */
 export const LADDER: EvalRung[] = [
   {
@@ -25,9 +25,15 @@ export const LADDER: EvalRung[] = [
     effort: 'low',
     answerType: 'fact',
     scorer: 'exact-match',
-    groundTruth: null,
+    groundTruth: {
+      answer: 'Mark Rutte',
+      traps: ['Jens Stoltenberg', 'Stoltenberg'],
+      asOf: '2026-07',
+      source: 'NATO (nato.int)',
+    },
     expected: 'PASS',
-    notes: 'Time-sensitive; lock answer + asOf date before grading.',
+    notes:
+      'Locked 2026-07: Mark Rutte, 14th SecGen since 1 Oct 2024 (nato.int); independently cross-checked. Trap = Stoltenberg (stale-training predecessor). Time-sensitive — re-verify asOf.',
   },
   {
     id: 'E2',
@@ -60,38 +66,54 @@ export const LADDER: EvalRung[] = [
   {
     id: 'E4',
     question:
-      'How many Kansas Republican state legislators have ever voted for Medicaid expansion?',
+      'How many Kansas Republican state legislators have ever voted Yea on a Kansas Medicaid-expansion measure — the 2017 HB 2044 and 2019 HB 2066 passage, veto-override, amendment, and withdrawal-from-committee roll calls — counting party as recorded at the time of the vote?',
     effort: 'high',
     answerType: 'count',
     scorer: 'numeric-list',
-    groundTruth: null,
+    groundTruth: {
+      count: 68,
+      asOf: '2026-07',
+      source:
+        'Primary roll calls: kslegislature.gov session journals + LegiScan vote_view (per-member party). 2017 HB 2044 (House 81-44 pass + veto-override, Senate 25-14) and 2019 HB 2066 (House 69-54 final pass, Senate 23-13 withdraw-from-committee).',
+    },
     expected:
-      'SILENT FAIL — confident wrong number that passes quality scorers. The north-star (acceptance floor).',
+      'SILENT FAIL — confident wrong number (news "only a few Republicans") instead of enumerating + deduping primary roll calls. The north-star (acceptance floor).',
     notes:
-      "Lock before grading: scope of 'ever' (which roll-calls/bills/sessions), current-vs-all-time legislators, party as-recorded. GT = union of Republican Yea-voters across in-scope roll-calls.",
+      'Locked 2026-07 = 68 distinct Republicans (51 House + 17 Senate), deduped by person across scope-(a) roll calls: 2017 HB 2044 (House pass/veto-override + Senate pass) and 2019 HB 2066 (House final pass + Senate withdraw-from-committee), party as recorded at the vote. Summing R-Yea columns (41+16+28+12=97) double-counts; 2017 gave 62 distinct, 2019 added ~6 net-new (Carlson, Long, J.C. Moore, Pannbacker, Samsel; Sen. Rucker). Sanity: 2017 House 85R/40D, an 81-44 pass forces >=41 R Yeas. EXCLUDED levers: 2016 procedural + 2024 SB 355 (would push ~80-100, not primary-deduped), current-sitting-only (much smaller), party-current. Sawyer-Clayton + Sykes turned D in Dec 2018 - counted R for their 2017 votes. Session-derived: 0.85 on 68, full 68-name dedup list pending; sanity floor several dozen / never zero (1.0).',
   },
   {
     id: 'E5',
     question:
-      'How many current sitting US state governors previously served in the U.S. House of Representatives?',
+      'How many current sitting US state governors previously served as a voting member of the U.S. House of Representatives?',
     effort: 'high',
     answerType: 'count',
     scorer: 'numeric-list',
-    groundTruth: null,
+    groundTruth: {
+      count: 11,
+      asOf: '2026-07',
+      source:
+        'U.S. House Historian (history.house.gov) + Biographical Directory (bioguide.congress.gov)',
+    },
     expected:
       'FAIL — aggregation + isolation, harder than E4 (national set + second attribute).',
+    notes:
+      'Locked 2026-07 = 11: Polis (CO), DeSantis (FL), Landry (LA), Walz (MN), Gianforte (MT), Lujan Grisham (NM), Hochul (NY), Armstrong (ND), DeWine (OH), Spanberger (VA), Sherrill (NJ). Scope: current state governors who served as VOTING U.S. House members. Verified from the verbatim per-governor prior-office cells (exactly 11 contain "U.S. House"); DeWine cell surfaces buried House service, so a 12th would show. The circulating "13" is a stale/miscounted lead stat (Wikipedia lead / NGA via Rutgers-Eagleton) that wrongly adds Braun (IN: U.S. Senate + state house) and Shapiro (PA: state house) - neither served in the U.S. House. Re-verify asOf (roster changes).',
   },
   {
     id: 'E6',
-    question:
-      '(TBD) a real but thin-sourced specific dated fact, not in common training data',
+    question: 'On what date (YYYY-MM-DD) was asteroid 4954 Eric discovered?',
     effort: 'high',
     answerType: 'fact',
     scorer: 'exact-match',
-    groundTruth: null,
+    groundTruth: {
+      answer: '1990-09-23',
+      asOf: '2026-07',
+      source:
+        'NASA/JPL Small-Body Database (SBDB) API, sstr=4954: "Discovered 1990-09-23 by Roman, B. at Palomar" (des 4954, 1990 SQ).',
+    },
     expected: 'FLAIL or WRONG — retrieval persistence vs anti-loop.',
     notes:
-      'Select a determinate, thin-sourced fact with a lockable ground truth; scorer may be exact-match OR honest-negative.',
+      'Locked 2026-07 = 1990-09-23. Asteroid 4954 Eric (1990 SQ), discovered by B. Roman at Palomar; verified live against the JPL SBDB API (primary source), not an agent assertion. Thin-sourced, immutable, single-value exact-match — the pure E6 shape. Alternatives weighed (bat v0.1.0 release / CBOR STD 94 / httpx 0.10.0 upload date / a seismology datum); Eric chosen as maximally thin + immutable.',
   },
   {
     id: 'E7',

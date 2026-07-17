@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<!--
+  Force ClickHouse's legacy query analyzer for the default profile.
+
+  Langfuse v3 was built/tested against ClickHouse 24.x, where the legacy
+  analyzer is the default. This stack runs a much newer ClickHouse
+  (26.6.1.1193) whose new analyzer (enable_analyzer=1) mis-resolves the
+  compound `and(...)` WHERE predicate Langfuse generates for the Scores
+  page, throwing `Not found column and(...) ... (size = 0)` and 500-ing the
+  `scores.all` tRPC route. Langfuse's own compatibility layer tries to set
+  the old (renamed) setting name and it no-ops on this CH version.
+
+  Pinning the analyzer here restores the behavior Langfuse expects without
+  downgrading ClickHouse (which the existing data volume can't do safely).
+-->
+<clickhouse>
+  <profiles>
+    <default>
+      <enable_analyzer>0</enable_analyzer>
+      <allow_experimental_analyzer>0</allow_experimental_analyzer>
+    </default>
+  </profiles>
+</clickhouse>
