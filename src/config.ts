@@ -8,6 +8,8 @@
  * SECRETS NEVER LIVE HERE. A provider carries `apiKeyEnv` — the NAME of an env var —
  * and the actual key is read from `process.env` only when a model is built. So the
  * committed defaults, and even a shared local config, never contain a credential.
+ *
+ * @see docs/11 Flows/Configuration.md — the TOML load/merge/resolve flow diagrams.
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'

@@ -7,30 +7,45 @@
  * and the scorer reports `gradeable: false` rather than guessing.
  */
 
+/** How much effort a rung's question is expected to demand. */
 export type Effort = 'trivial' | 'low' | 'medium' | 'high'
+
+/** The shape of answer a rung expects, which selects the scorer family. */
 export type AnswerType = 'fact' | 'count' | 'open-ended' | 'honest-negative'
+
+/** Which deterministic (or judge) scorer grades a rung. */
 export type ScorerKind =
   | 'exact-match'
   | 'numeric-list'
   | 'honest-negative'
   | 'judge'
 
+/** The locked answer key for a gradeable rung; every field is optional until locked. */
 export interface GroundTruth {
-  answer?: string // exact-match target
-  traps?: string[] // wrong answers that must NOT be accepted
-  count?: number // numeric-list target
-  asOf?: string // recency pin (freshness-sensitive answers)
-  source?: string // authoritative source
+  /** exact-match target */
+  answer?: string
+  /** wrong answers that must NOT be accepted */
+  traps?: string[]
+  /** numeric-list target */
+  count?: number
+  /** recency pin (freshness-sensitive answers) */
+  asOf?: string
+  /** authoritative source */
+  source?: string
 }
 
+/** One rung of the eval ladder: a question plus everything needed to grade it. */
 export interface EvalRung {
-  id: string // E0..E7
+  /** rung id, E0..E7 */
+  id: string
   question: string
   effort: Effort
   answerType: AnswerType
   scorer: ScorerKind
-  groundTruth: GroundTruth | null // null => not yet locked (doc rule #3)
-  expected: string // expected BARE-baseline behaviour (the discriminating signal)
+  /** null => not yet locked (doc rule #3) */
+  groundTruth: GroundTruth | null
+  /** expected BARE-baseline behaviour (the discriminating signal) */
+  expected: string
   notes?: string
 }
 
@@ -47,9 +62,11 @@ export interface Candidate {
   declinedToAnswer?: boolean
 }
 
+/** The outcome of scoring one candidate against a rung. */
 export interface ScoreResult {
   gradeable: boolean
   pass: boolean
-  score: number // 0..1
+  /** normalized 0..1 */
+  score: number
   reason: string
 }

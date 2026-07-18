@@ -1,0 +1,19 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "name": "Octopus Researcher — API",
+  "entryPoints": ["src"],
+  "entryPointStrategy": "expand",
+  "exclude": ["**/*.test.ts", "**/node_modules/**"],
+  "tsconfig": "tsconfig.json",
+  "out": "docs/api",
+  "readme": "docs/README.md",
+  "excludeExternals": true,
+  "skipErrorChecking": true,
+  "validation": {
+    "notExported": false,
+    "invalidLink": true,
+    "rewrittenLink": true,
+    "notDocumented": false
+  },
+  "gitRevision": "main"
+}

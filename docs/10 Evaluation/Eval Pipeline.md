@@ -21,7 +21,7 @@ deterministic scorers sit with us. Three responsibilities, two systems:
 ```mermaid
 flowchart TB
   subgraph OURS["Our repo / process — own the brain"]
-    H["eval/experiment.ts<br/>harness + trigger"]
+    H["src/eval/experiment.ts<br/>harness + trigger"]
     W["Mastra research workflow<br/>runWorkflow(subject)"]
     S["scorers.ts + invariants.ts<br/>deterministic scoring"]
   end
@@ -86,7 +86,7 @@ run gets the deterministic scores but no judges.
 
 ```mermaid
 flowchart TB
-  START["eval/experiment.ts"] --> Q{"--sample given?"}
+  START["src/eval/experiment.ts"] --> Q{"--sample given?"}
   Q -->|"no — whole locked set"| DR["dataset.runExperiment()"]
   Q -->|"yes — pool subset"| ER["langfuse.experiment.run(data)"]
   DR --> DRR["Dataset RUN<br/>• native comparison UI<br/>• deterministic scores<br/>• judges FIRE"]
@@ -101,22 +101,22 @@ The one coupling to the (currently throwaway) research pipeline is that single
 ### Dataset — the question store (`PROVEN`)
 Two Langfuse datasets, both seeded from the repo (idempotent, stable item ids):
 
-- **`octopus/eval-ladder`** — the E0–E7 discriminating ladder (`eval/ladder.ts`). 7/8
+- **`octopus/eval-ladder`** — the E0–E7 discriminating ladder (`src/eval/ladder.ts`). 7/8
   rungs have locked ground truth (E0 Canberra, E1 Mark Rutte, E3 21, E4 68, E5 11,
   E6 1990-09-23, E7 0); E2 is the open-ended judge rung. Item `metadata` carries
   `rungId / scorer / answerType / gradeable / traps / asOf / source`, which the harness
   parses back into an `EvalRung`.
-- **`octopus/simpleqa`** — the OpenAI SimpleQA pool (~4326 items, `eval/seed-simpleqa.ts`).
+- **`octopus/simpleqa`** — the OpenAI SimpleQA pool (~4326 items, `src/eval/seed-simpleqa.ts`).
   A **sampling pool**, not a gate set: `metadata` carries `pool / topic / answerType` for
   stratified sampling. Never run wholesale (each item is a live research run).
 
 Receipt: both datasets present on the live instance; provision reports the ladder in sync.
 
-### Harness — `eval/experiment.ts` (`PROVEN`)
+### Harness — `src/eval/experiment.ts` (`PROVEN`)
 Runs the workflow over a dataset and scores each item, pushing Langfuse scores on a run.
 
 ```
-npx tsx --env-file=.env eval/experiment.ts [--dataset NAME] [--sample N] [--seed S] [--runs K]
+npx tsx --env-file=.env src/eval/experiment.ts [--dataset NAME] [--sample N] [--seed S] [--runs K]
 ```
 
 - `--dataset` (default `octopus/eval-ladder`), `--sample N` (seeded random subset — REQUIRED
@@ -134,8 +134,8 @@ Receipt: sampled SimpleQA run (`--dataset octopus/simpleqa --sample 3 --seed 7`)
 end-to-end and persisted `accuracy`/`invariants_clean`/`verdict` triples.
 
 ### Deterministic scorers + invariants (`PROVEN`)
-`eval/scorers.ts` — `exact-match` (facts), `numeric-list` (counts + a verifiable
-per-entity list), `honest-negative` (declined-to-fabricate). `eval/invariants.ts`
+`src/eval/scorers.ts` — `exact-match` (facts), `numeric-list` (counts + a verifiable
+per-entity list), `honest-negative` (declined-to-fabricate). `src/eval/invariants.ts`
 `checkInvariants` ERRORs on #7/#8 violations (uncited claim, count-shape without
 aggregation, silent empty) regardless of score — the hard-gate signal. These catch the
 *silent* failures a judge is blind to (a well-cited wrong number).
@@ -159,9 +159,9 @@ on a full run despite holding the source text; scales are unanchored; judges are
 whole `ResearchResult` blob. Tracked as GitHub issue #4. Until recalibrated, treat judge
 dimensions as observe-only signal, not a gate.
 
-### Provisioning — `langfuse-setup` + `eval/langfuse.manifest.ts` (`PROVEN`)
+### Provisioning — `langfuse-setup` + `src/eval/langfuse.manifest.ts` (`PROVEN`)
 The connection, evaluators, rules, and ladder dataset above are **declared as code** in
-`eval/langfuse.manifest.ts` and reconciled by the `packages/langfuse-setup` package
+`src/eval/langfuse.manifest.ts` and reconciled by the `packages/langfuse-setup` package
 (see its README + Decision D13). Rebuild the whole eval substrate with:
 
 ```

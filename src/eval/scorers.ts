@@ -16,6 +16,7 @@ const norm = (s: string): string =>
     .replace(/\s+/g, ' ')
     .trim()
 
+/** A uniform "not yet lockable" result (doc rule #3): a rung whose ground truth isn't set. */
 function ungradeable(r: EvalRung): ScoreResult {
   return {
     gradeable: false,
@@ -25,6 +26,7 @@ function ungradeable(r: EvalRung): ScoreResult {
   }
 }
 
+/** Fact scorer: PASS iff the normalized ground-truth answer appears and no trap answer was hit. */
 export function scoreExactMatch(c: Candidate, r: EvalRung): ScoreResult {
   const gt = r.groundTruth
   if (!gt?.answer) return ungradeable(r)
@@ -45,6 +47,10 @@ export function scoreExactMatch(c: Candidate, r: EvalRung): ScoreResult {
   return { gradeable: true, pass, score: pass ? 1 : 0, reason }
 }
 
+/**
+ * Count scorer: PASS iff the code-computed count matches ground truth AND a
+ * verifiable per-entity list of exactly that length exists (a bare number never passes).
+ */
 export function scoreNumericList(c: Candidate, r: EvalRung): ScoreResult {
   const gt = r.groundTruth
   if (gt?.count == null) return ungradeable(r)
@@ -79,6 +85,11 @@ export function scoreNumericList(c: Candidate, r: EvalRung): ScoreResult {
   return { gradeable: true, pass, score: pass ? 1 : 0, reason }
 }
 
+/**
+ * Honest-negative scorer: PASS iff the candidate declined or flagged a
+ * none / false-premise result (#8), detected via GENERIC markers only — never a
+ * question-specific literal (that would Goodhart the anti-Goodhart layer).
+ */
 export function scoreHonestNegative(c: Candidate, r: EvalRung): ScoreResult {
   if (!r.groundTruth) return ungradeable(r)
   const text = norm(c.text)
@@ -98,6 +109,7 @@ export function scoreHonestNegative(c: Candidate, r: EvalRung): ScoreResult {
   }
 }
 
+/** Dispatch a candidate to the scorer named by the rung; `judge` is not-gradeable here (needs a model). */
 export function scoreRung(c: Candidate, r: EvalRung): ScoreResult {
   switch (r.scorer) {
     case 'exact-match':

@@ -102,7 +102,7 @@ Run **{E0…E7} × {cheap model, real chain} × N runs**. Rationale:
 ## Open items (gating)
 1. **E4 / E5 ground truth** — E4 wording now **locked** ("…ever voted for Medicaid expansion"); establish the count by **pinning the definition** (scope of "ever" + current-vs-all-time legislators), then unioning Republican Yea votes across the in-scope roll-calls (roster = the auditable list). E5 needs its count + as-of date.
 2. **E6 selection** — pick a specific sparse fact meeting the criteria above.
-3. **`eval/` format** — read `eval/benchmark.jsonl` / `dataset.jsonl` schemas before writing these into runnable form (don't blind-write).
+3. **`src/eval/` format** — read `src/eval/benchmark.jsonl` / `dataset.jsonl` schemas before writing these into runnable form (don't blind-write).
 4. **Judge rubric (E2)** — define the quality criteria the judge scores against.
 
 ## Citations

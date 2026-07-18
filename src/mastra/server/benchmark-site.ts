@@ -7,7 +7,7 @@ import { registerApiRoute } from '@mastra/core/server'
  * Dev benchmark dashboard (docs D8 / D11 · see `10 Evaluation/Eval Pipeline.md`).
  *
  * Two jobs, matching the eval pipeline's split:
- *  - FIRE an eval run — spawn the `eval/experiment.ts` harness (the Scores-via-SDK path)
+ *  - FIRE an eval run — spawn the `src/eval/experiment.ts` harness (the Scores-via-SDK path)
  *    as a detached child process, because a run takes minutes (live research per item).
  *    The dashboard returns immediately; results show up in the run list as they land.
  *  - SEE run results — read them back from Langfuse (the store): the dataset-runs API for
@@ -17,6 +17,9 @@ import { registerApiRoute } from '@mastra/core/server'
  *
  * Dev-only. HTMX + Alpine over Mastra's Hono server; no build step (CDN script tags).
  * The workflow itself is NOT run here — only the harness is launched and Langfuse is read.
+ *
+ * @see docs/11 Flows/Benchmark Dashboard.md — the route map, the traceId score
+ * join, and the run-trigger spawn diagrams.
  */
 
 const LANGFUSE_URL: string = (
@@ -408,7 +411,8 @@ function positiveIntArg(raw: unknown): string | null {
 function findRepoRoot(): string {
   let directory = process.cwd()
   for (let depth = 0; depth < 8; depth++) {
-    if (existsSync(join(directory, 'eval', 'experiment.ts'))) return directory
+    if (existsSync(join(directory, 'src', 'eval', 'experiment.ts')))
+      return directory
     const parent = dirname(directory)
     if (parent === directory) break
     directory = parent
@@ -416,7 +420,7 @@ function findRepoRoot(): string {
   return process.cwd()
 }
 
-/** Launch `eval/experiment.ts` detached — the run outlives this request (minutes long).
+/** Launch `src/eval/experiment.ts` detached — the run outlives this request (minutes long).
  *  Args are an allowlisted dataset + validated positive integers, passed as an argv array
  *  (never a shell string), so there is no command-injection surface. Child stdout/stderr
  *  go to `.mastra/bench-eval.log` so a failing run is visible, not silently lost. */
@@ -432,7 +436,7 @@ function launchEvalRun(options: {
     '--import',
     'tsx',
     '--env-file=.env',
-    'eval/experiment.ts',
+    'src/eval/experiment.ts',
     '--dataset',
     options.dataset,
   ]
@@ -465,6 +469,12 @@ function launchEvalRun(options: {
   child.unref()
 }
 
+/**
+ * The `/bench` dashboard route table, mounted on the Mastra server via
+ * `server.apiRoutes`: the shell page, the HTMX read fragments (runs list + run
+ * detail, backed by the Langfuse REST API), and the POST that spawns an eval run.
+ * Dev-only. See `docs/11 Flows/Benchmark Dashboard.md`.
+ */
 export const benchmarkRoutes = [
   registerApiRoute('/bench', {
     method: 'GET',

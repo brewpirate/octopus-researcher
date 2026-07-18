@@ -1,4 +1,4 @@
-import type { ResearchResult } from '../src/mastra/domain/types.ts'
+import type { ResearchResult } from '../mastra/schemas/research.schema.ts'
 import type { EvalRung } from './types.ts'
 
 const URL_RE = /https?:\/\/[^\s)\]]+/g

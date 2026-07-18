@@ -8,7 +8,7 @@
  *   npm run langfuse:setup         # docker up + provision (from scratch)
  *
  * The SimpleQA pool (~4.3k items) is intentionally NOT here — it stays in
- * `eval/seed-simpleqa.ts` as an on-demand seeder, not part of every reconcile.
+ * `src/eval/seed-simpleqa.ts` as an on-demand seeder, not part of every reconcile.
  */
 import { type DatasetItem, defineManifest, type Manifest } from 'langfuse-setup'
 import { LADDER } from './ladder.ts'
@@ -49,6 +49,11 @@ function ladderItems(): DatasetItem[] {
   })
 }
 
+/**
+ * The default-exported Langfuse manifest: infra target, the OpenRouter judge
+ * connection, the three LLM-as-judge evaluators, their evaluation rules, and the
+ * eval-ladder dataset — all declarative, reconciled by `langfuse-setup`.
+ */
 const manifest: Manifest = defineManifest({
   infra: {
     composeFile: 'docker/langfuse/compose.yaml',
@@ -154,7 +159,7 @@ Return a numeric score in [0,1] and one-sentence reasoning.`,
     {
       name: LADDER_DATASET,
       description:
-        'The E0–E7 discriminating eval ladder (migrated from eval/ladder.ts). ' +
+        'The E0–E7 discriminating eval ladder (migrated from src/eval/ladder.ts). ' +
         'Only rungs with locked ground truth gate; the rest are observe-only.',
       items: ladderItems,
     },

@@ -8,7 +8,7 @@ urls), `problem` (question), `answer` (gold).
 
 - Source: OpenAI `simple-evals` (https://github.com/openai/simple-evals), MIT.
 - Vendored via gpt-researcher's eval bundle (`evals/simple_evals/problems/`).
-- Seeded into Langfuse dataset `octopus/simpleqa` by `eval/seed-simpleqa.ts`.
+- Seeded into Langfuse dataset `octopus/simpleqa` by `src/eval/seed-simpleqa.ts`.
 
 Use as a **pool** to sample fact / honest-negative eval packs from — not a gate set to run
 wholesale. It is a ~2024 snapshot: verify freshness for time-sensitive items, and prefer

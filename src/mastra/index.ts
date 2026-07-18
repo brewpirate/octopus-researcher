@@ -14,11 +14,20 @@ import { researchWorkflow } from './workflows/research.workflow.ts'
  * without those vars (or a future `production` config) never exports to Langfuse.
  * `runId` correlation rides `requestContextKeys: ["researchRunId"]`; the
  * SensitiveDataFilter is auto-applied (untrusted fetched content stays out of spans).
+ *
+ * @see docs/11 Flows/Observability.md — the trace/export data path and the
+ * env-gating diagrams for this Observability wiring.
  */
 const langfuseConfigured = Boolean(
   process.env.LANGFUSE_PUBLIC_KEY && process.env.LANGFUSE_SECRET_KEY,
 )
 
+/**
+ * The application's Mastra instance — the composition root wiring the research
+ * workflow, synthesizer agent, `/bench` dashboard routes, LibSQL storage, and
+ * (only when Langfuse env is present) dev-time observability. Imported by the dev
+ * server and by the eval harness to run the workflow.
+ */
 export const mastra = new Mastra({
   workflows: { researchWorkflow },
   agents: { synthesizer: synthesizerAgent },

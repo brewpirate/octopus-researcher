@@ -5,7 +5,7 @@ import { defineConfig } from 'vitest/config'
 // `json-summary` writes coverage/coverage-summary.json, which the CI reviewer reads.
 export default defineConfig({
   test: {
-    include: ['src/**/*.test.ts', 'eval/**/*.test.ts'],
+    include: ['src/**/*.test.ts'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json-summary'],
@@ -13,7 +13,7 @@ export default defineConfig({
       // Tavily adapter, agents, and dev scripts are exercised by live smoke runs
       // (not unit tests), so they are excluded from the unit-coverage floor rather
       // than counted as untested.
-      include: ['src/mastra/**/*.ts', 'eval/*.ts'],
+      include: ['src/mastra/**/*.ts', 'src/eval/*.ts'],
       exclude: [
         '**/*.test.ts',
         'src/mastra/index.ts',
@@ -21,9 +21,9 @@ export default defineConfig({
         'src/mastra/agents/**',
         'src/mastra/tools/retrieval.tavily.ts',
         'src/mastra/tools/retrieval.fixture.ts',
-        'eval/experiment.ts',
-        'eval/langfuse.manifest.ts',
-        'eval/seed-simpleqa.ts',
+        'src/eval/experiment.ts',
+        'src/eval/langfuse.manifest.ts',
+        'src/eval/seed-simpleqa.ts',
       ],
       // Starting floor — set to hold current green and ratchet upward as the
       // suite grows. Tune the numbers as coverage of the logic layer increases.
