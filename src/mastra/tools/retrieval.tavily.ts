@@ -1,5 +1,8 @@
 import { getTavilyClient } from '@mastra/tavily'
-import type { ResearchRecord, SearchResult } from '../domain/types.ts'
+import type {
+  ResearchRecord,
+  SearchResult,
+} from '../schemas/research.schema.ts'
 import type { RetrievalProvider } from './retrieval.ts'
 
 /**

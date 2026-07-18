@@ -7,7 +7,7 @@ import {
   type ResearchResult,
   recordSchema,
   researchResultSchema,
-} from '../domain/types.ts'
+} from '../schemas/research.schema.ts'
 import {
   getRetrievalProvider,
   type RetrievalProvider,
@@ -22,8 +22,15 @@ import {
  * (safety floor, 10 Evaluation). Retrieval is a swappable PORT; the agent-driven
  * Searcher and the model-authored synthesis prose are wired in a later slice once
  * a model key + the proven retrieval adapter land — the seams are here.
+ *
+ * @see docs/11 Flows/Research Workflow.md — the as-built control + data-flow
+ * diagrams (this file IS the flow that doc depicts).
  */
 
+/**
+ * Hard cap on research-pass iterations — the loop's outer safety net (a bounded
+ * `dountil`), independent of the `state.done` coverage/no-progress signal.
+ */
 const MAX_ITERATIONS = 3
 
 const subjectSchema = z.object({
@@ -326,6 +333,11 @@ const synthesizeStep = createStep({
   },
 })
 
+/**
+ * The code-owned research workflow: `plan → dountil(researchPass) → aggregateGate
+ * → synthesize`. The flow shape is code, not model discretion (the v1 lesson). See
+ * `docs/11 Flows/Research Workflow.md` for the full control + data-flow diagrams.
+ */
 export const researchWorkflow = createWorkflow({
   id: 'research',
   inputSchema: subjectSchema,

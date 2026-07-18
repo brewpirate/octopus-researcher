@@ -9,6 +9,7 @@
     "dev": "mastra dev",
     "build": "mastra build",
     "typecheck": "tsc --noEmit",
+    "docs": "typedoc",
     "test": "vitest run",
     "lint:fix": "biome check --write",
     "format": "biome format --write",
@@ -16,10 +17,10 @@
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "check:all": "tsx scripts/gate.ts",
-    "langfuse:up": "tsx --env-file=.env packages/langfuse-setup/src/cli.ts up --manifest eval/langfuse.manifest.ts",
-    "langfuse:provision": "tsx --env-file=.env packages/langfuse-setup/src/cli.ts provision --manifest eval/langfuse.manifest.ts",
-    "langfuse:setup": "tsx --env-file=.env packages/langfuse-setup/src/cli.ts setup --manifest eval/langfuse.manifest.ts",
-    "langfuse:status": "tsx --env-file=.env packages/langfuse-setup/src/cli.ts status --manifest eval/langfuse.manifest.ts"
+    "langfuse:up": "tsx --env-file=.env packages/langfuse-setup/src/cli.ts up --manifest src/eval/langfuse.manifest.ts",
+    "langfuse:provision": "tsx --env-file=.env packages/langfuse-setup/src/cli.ts provision --manifest src/eval/langfuse.manifest.ts",
+    "langfuse:setup": "tsx --env-file=.env packages/langfuse-setup/src/cli.ts setup --manifest src/eval/langfuse.manifest.ts",
+    "langfuse:status": "tsx --env-file=.env packages/langfuse-setup/src/cli.ts status --manifest src/eval/langfuse.manifest.ts"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.10",
@@ -39,7 +40,8 @@
     "@vitest/coverage-v8": "^4.1.10",
     "mastra": "^1.18.2",
     "tsx": "^4.23.1",
-    "typescript": "^7.0.2",
+    "typedoc": "^0.28.20",
+    "typescript": "6.0.0-beta",
     "vitest": "^4.1.10"
   }
 }

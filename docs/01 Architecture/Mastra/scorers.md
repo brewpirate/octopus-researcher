@@ -25,7 +25,7 @@ Register on the instance: `new Mastra({ scorers })`. Studio **Evaluate** tab: da
 - **Verdict:** `failed` (a gate <1.0) / `scored` (gates pass, a threshold missed) / `passed` (all gates 1.0 + thresholds met). CI: `verdict==='failed'` ⇒ `exit(1)`.
 
 ## Relevance to our design (facts, not decided)
-- **Maps to our eval harness (D1, `eval/`):** Mastra scorers + datasets + experiments are native eval infra; **the judge** = a model-graded **custom scorer**; `eval/scorers/scorecard` = scorer outputs; `dataset.jsonl` / `benchmark.jsonl` → Studio dataset items / experiments.
+- **Maps to our eval harness (D1, `src/eval/`):** Mastra scorers + datasets + experiments are native eval infra; **the judge** = a model-graded **custom scorer**; `src/eval/scorers/scorecard` = scorer outputs; `dataset.jsonl` / `benchmark.jsonl` → Studio dataset items / experiments.
 - **Two native eval paths (choice):** `@mastra/evals` (`mastra_scorers` table + Studio) **vs** Langfuse datasets / evaluations (`observability.md` `.client`). Both persist + compare; pick one home.
 - **`runEvals` gates + verdict ↔ our eval harness + gate pipeline (D1, `scripts/gate.ts`):** the **cited-report requirement** = a **gate** (`checks`-style — must score 1.0 or `failed`); **the judge** = a **threshold** scorer (quality ≥ X). Single `verdict` → CI exit code, mirroring `check:all`. Directly serves the baseline ladder (`10 Evaluation`): deterministic gates + judge thresholds are its exact scorer types.
 - **Async sampling** → live scoring doesn't block a run; `rate<1` caps eval cost. Scores land in the `scores` domain (needs that store; `storage.md` domain matrix).

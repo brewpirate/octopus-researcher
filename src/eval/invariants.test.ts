@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type {
   ResearchRecord,
   ResearchResult,
-} from '../src/mastra/domain/types.ts'
+} from '../mastra/schemas/research.schema.ts'
 import { checkInvariants } from './invariants.ts'
 import type { EvalRung } from './types.ts'
 

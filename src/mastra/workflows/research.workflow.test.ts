@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   type ResearchResult,
   researchResultSchema,
-} from '../domain/types.ts'
+} from '../schemas/research.schema.ts'
 import {
   createFixtureProvider,
   type FixtureMode,

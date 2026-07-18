@@ -201,22 +201,35 @@ jobs:
                  optional / same-typed params.
             4. Run a security pass on the changed lines: injection, auth bypass,
                secret leakage, unsafe deserialisation, OWASP top-10 patterns.
-            5. **Docs-drift check.** This repo is documentation-first (see
-               `CLAUDE.md`): a code change that contradicts a doc without updating
-               it silently rots the contract. For each non-trivial change, check
-               whether it contradicts or outdates any of:
-               - `docs/spec/SPEC.md` — the contract (what the feature must do).
-               - `docs/adr/*` — the recorded decisions.
-               - `docs/reference/*` — including `memory-and-storage.md`, the
-                 living map of every per-run/persistent state handle.
-               - `docs/changes.md` — whether the change warrants a new entry.
-               **Scope guard:** flag ONLY docs the *changed code* actually makes
-               stale — do NOT audit the whole `docs/` tree, and do NOT demand docs
-               for trivial / whitespace / comment-only diffs. Findings go in the
-               `### Checks` → **Docs** sub-list (step 9), NOT inline: the stale doc
-               is almost always a file outside the diff, and the "no comments
-               outside the diff" constraint forbids an inline comment there. This
-               check is ADVISORY — it never blocks (see step 10).
+            5. **Docs & diagram accuracy check.** This repo is documentation-first
+               (see `docs/README.md`): a code change that contradicts a doc — or a
+               flow **diagram** — without updating it silently rots the contract.
+               Docs live in NUMBERED sections under `docs/` (there is no
+               `docs/spec`, `docs/adr`, `docs/reference`, or `docs/changes.md` —
+               do not look for them). For each non-trivial change, check whether it
+               contradicts or outdates any of:
+               - `docs/11 Flows/*` — the as-built data/control-flow docs and their
+                 **mermaid diagrams**. If the change alters a flow they depict —
+                 the research workflow (`Research Workflow.md`), retrieval
+                 (`Retrieval.md`), configuration (`Configuration.md`),
+                 observability (`Observability.md`), or the benchmark dashboard
+                 (`Benchmark Dashboard.md`) — VERIFY the diagram + prose still match
+                 the code: step/edge names, order, branch conditions, and the data
+                 shapes named on the edges. A diagram that now disagrees with the
+                 changed code is stale and must be flagged.
+               - `docs/10 Evaluation/*` — the eval pipeline and its diagrams
+                 (`Eval Pipeline.md`).
+               - `docs/08 Decisions/*` — the status-tagged decision records (D#).
+               - the design docs for the subsystem the change touches
+                 (`docs/01 Architecture/*`, `docs/02 Workflows/*`,
+                 `docs/03 Roles/*`, `docs/04 Tools/*`).
+               **Scope guard:** flag ONLY docs/diagrams the *changed code* actually
+               makes stale — do NOT audit the whole `docs/` tree, and do NOT demand
+               docs for trivial / whitespace / comment-only diffs. Findings go in
+               the `### Checks` → **Docs** sub-list (step 9), NOT inline: the stale
+               doc/diagram is almost always a file outside the diff, and the "no
+               comments outside the diff" constraint forbids an inline comment
+               there. This check is ADVISORY — it never blocks (see step 10).
             6. **Mastra-first check — build THROUGH the framework, not around it.**
                This repo builds ON Mastra, not with custom code that reimplements
                what it already provides: flow and coordination belong in a Mastra
@@ -269,10 +282,10 @@ jobs:
                  low, flag it as new/changed code lacking tests
                  (`- src/…: N% lines`). If every changed file is well covered, say so
                  in one line.
-               - **Docs.** From the step-5 docs-drift check, one bullet per stale
-                 doc, naming the exact doc + section + why:
-                 `- docs/reference/memory-and-storage.md — living map: new state
-                 handle in <file> not reflected`.
+               - **Docs.** From the step-5 docs & diagram accuracy check, one
+                 bullet per stale doc/diagram, naming the exact doc + section + why:
+                 `- docs/11 Flows/Research Workflow.md — control-flow diagram: step
+                 order changed in research.workflow.ts but diagram not updated`.
                Omit any sub-list that is empty. These are ADVISORY — they do NOT
                block (the author acknowledges each: act on it OR reply why not).
             10. Submit a single review verdict via `gh pr review`. NOTE: the GitHub

@@ -76,7 +76,7 @@ langfuse-setup status    --manifest <path>   # read-only report of the running i
 The consuming repo typically wraps these as npm scripts that inject the env file, e.g.:
 
 ```json
-"langfuse:setup": "tsx --env-file=.env packages/langfuse-setup/src/cli.ts setup --manifest eval/langfuse.manifest.ts"
+"langfuse:setup": "tsx --env-file=.env packages/langfuse-setup/src/cli.ts setup --manifest src/eval/langfuse.manifest.ts"
 ```
 
 ## From-scratch bootstrap

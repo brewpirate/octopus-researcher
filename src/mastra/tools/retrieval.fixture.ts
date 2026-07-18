@@ -1,6 +1,15 @@
-import type { ResearchRecord, SearchResult } from '../domain/types.ts'
+import type {
+  ResearchRecord,
+  SearchResult,
+} from '../schemas/research.schema.ts'
 import type { RetrievalProvider } from './retrieval.ts'
 
+/**
+ * The behavior a {@link createFixtureProvider} exhibits, each steering the loop to
+ * one termination path: `normal` (coverage-met), `count` (aggregate fires),
+ * `empty` (no-progress/honest-negative), `never-done` (hits the hard cap),
+ * `same-name` (distinct-whole-row counting), `no-key` (aggregate refuses, no key column).
+ */
 export type FixtureMode =
   | 'normal'
   | 'count'

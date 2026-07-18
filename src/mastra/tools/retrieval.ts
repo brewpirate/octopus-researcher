@@ -1,4 +1,7 @@
-import type { ResearchRecord, SearchResult } from '../domain/types.ts'
+import type {
+  ResearchRecord,
+  SearchResult,
+} from '../schemas/research.schema.ts'
 
 /**
  * Retrieval PORT (docs: glossary Port/Adapter, D6, principle 9).
@@ -8,18 +11,34 @@ import type { ResearchRecord, SearchResult } from '../domain/types.ts'
  * tiered fetch + CF-solve + #46 table extraction) is the intended adapter
  * behind it, dropped in once sourced. Until a real adapter is registered the
  * default fails LOUD (#8) rather than silently returning nothing.
+ *
+ * @see docs/11 Flows/Retrieval.md — the port/adapter architecture and the
+ * query -> search -> fetch data-shape flow diagrams.
  */
 export interface RetrievalProvider {
+  /** Discover candidate sources for a subject. Returns metadata only — never cited. */
   search(query: string): Promise<SearchResult[]>
+  /** Fetch and read one URL into a citable {@link ResearchRecord} (`fetched: true`). */
   fetch(url: string): Promise<ResearchRecord>
 }
 
+/** Module-level boot default provider; `null` until {@link setRetrievalProvider} runs. */
 let provider: RetrievalProvider | null = null
 
+/**
+ * Register (or clear, with `null`) the boot-default retrieval provider. Called once
+ * at app boot when a key is present; per-run injection via `requestContext` takes
+ * precedence over this default (see `docs/11 Flows/Retrieval.md`).
+ */
 export function setRetrievalProvider(p: RetrievalProvider | null): void {
   provider = p
 }
 
+/**
+ * Return the registered boot-default provider, or THROW if none is set. The throw is
+ * a deliberate #8 fail-loud: a misconfigured retrieval layer must not silently yield
+ * empty results. Tests inject a fixture provider per-run instead of relying on this.
+ */
 export function getRetrievalProvider(): RetrievalProvider {
   if (!provider) {
     throw new Error(

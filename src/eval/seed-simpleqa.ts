@@ -1,12 +1,12 @@
 /**
  * Seed the SimpleQA factual-QA pool into Langfuse as dataset `octopus/simpleqa`.
  *
- * Source: OpenAI SimpleQA (simple-evals, MIT), vendored to eval/data/simpleqa-test-set.csv
- * (see eval/data/README.md). ~4.3k short-answer factual questions with gold answers. This
+ * Source: OpenAI SimpleQA (simple-evals, MIT), vendored to src/eval/data/simpleqa-test-set.csv
+ * (see src/eval/data/README.md). ~4.3k short-answer factual questions with gold answers. This
  * is a POOL to sample fact / honest-negative eval packs from — NOT a gate set to run
  * wholesale. Idempotent: item id = hash(problem) so re-running UPSERTS.
  *
- *   npx tsx --env-file=.env eval/seed-simpleqa.ts
+ *   npx tsx --env-file=.env src/eval/seed-simpleqa.ts
  *
  * Freshness: SimpleQA is a ~2024 snapshot; some time-sensitive answers may have rotted.
  * `topic` / `answerType` ride in item metadata for stratified sampling; prefer immutable
@@ -18,7 +18,7 @@ import { LangfuseClient } from '@langfuse/client'
 import { parse } from 'csv-parse/sync'
 
 const DATASET_NAME = 'octopus/simpleqa'
-const CSV_PATH = 'eval/data/simpleqa-test-set.csv'
+const CSV_PATH = 'src/eval/data/simpleqa-test-set.csv'
 const UPSERT_CONCURRENCY = 20
 const PROGRESS_EVERY = 500
 

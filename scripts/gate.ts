@@ -13,7 +13,9 @@
  *                  also enforces the discipline rules Biome can express, e.g.
  *                  `noTsIgnore` is set to error in biome.json, so a banned
  *                  suppression directive fails the gate rather than merely warning.
- *   2. typecheck — `tsc --noEmit` (TypeScript 7).
+ *   2. typecheck — `tsc --noEmit`. TypeScript is pinned to 6.0.0-beta (the last
+ *                  classic JS-API compiler) for TypeDoc compatibility — see
+ *                  `.npmrc`; upgrade back to 7 once TypeDoc supports it.
  *   3. test      — `vitest run --coverage`, which also enforces the committed
  *                  coverage floor in vitest.config.ts.
  */

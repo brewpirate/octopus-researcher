@@ -8,6 +8,9 @@
  *   - a discriminated union on provider `kind`: each kind has exactly its fields.
  *   - `superRefine` referential integrity: every provider a task names must exist,
  *     and the agent-backed `claude-sdk` provider is judge-only.
+ *
+ * @see docs/11 Flows/Configuration.md — the load -> validate -> resolve flow
+ * and the secret-handling (env-var-name) diagrams.
  */
 import { z } from 'zod'
 
@@ -18,10 +21,12 @@ export const MODEL_TASKS = [
   'evaluator',
   'synthesizer',
 ] as const
+/** A research task a model (or chain) is assigned to: searcher / analyzer / evaluator / synthesizer. */
 export type ModelTask = (typeof MODEL_TASKS)[number]
 
 /** All assignable tasks — the model tasks plus the agent-backed judge. */
 export const ALL_TASKS = [...MODEL_TASKS, 'judge'] as const
+/** Any assignable task — a {@link ModelTask} plus the agent-backed `judge`. */
 export type Task = (typeof ALL_TASKS)[number]
 
 /** The agent-backed provider kind — a Claude subscription, valid for judge only. */
@@ -40,6 +45,7 @@ export const SEARCH_PROVIDER_IDS = [
   'searxng',
   'ddg',
 ] as const
+/** A supported search provider id: `tavily` / `brave` / `searxng` / `ddg`. */
 export type SearchProviderId = (typeof SEARCH_PROVIDER_IDS)[number]
 
 /**
@@ -84,6 +90,7 @@ const providerSchema = z.discriminatedUnion('kind', [
   routerProviderSchema,
   claudeSdkProviderSchema,
 ])
+/** A validated provider entry (discriminated union on `kind`), inferred from the provider schema. */
 export type ProviderDefinition = z.infer<typeof providerSchema>
 
 /** A task's provider chain: primary first, then fallbacks. At least one entry. */
@@ -121,6 +128,7 @@ const reportProfileSchema = z
     instructions: z.string().min(1),
   })
   .strict()
+/** A report profile: the ordered section headings a report must contain, plus its instructions. */
 export type ReportProfile = z.infer<typeof reportProfileSchema>
 
 /**
@@ -148,6 +156,11 @@ const searchProviderCredentialSchema = z
     'set apiKeyEnv (secret providers) or baseUrl (searxng)',
   )
 
+/**
+ * The tight Zod contract for the whole configuration tree (`paths`, `providers`,
+ * `tasks`, `loop`, `logging`, `quotas`, `search`, `fallback`, `fetch`, `reports`).
+ * `.strict()` throughout: an unknown key is a hard error. Its inferred type is {@link Config}.
+ */
 export const configSchema = z
   .object({
     paths: z
@@ -322,6 +335,7 @@ export const configSchema = z
     }
   })
 
+/** The fully validated configuration tree — inferred from {@link configSchema}. */
 export type Config = z.infer<typeof configSchema>
 
 /**

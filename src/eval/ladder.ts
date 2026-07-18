@@ -127,6 +127,7 @@ export const LADDER: EvalRung[] = [
   },
 ]
 
+/** The ids of every {@link LADDER} rung whose ground truth is locked (doc rule #3) — the gradeable subset. */
 export const LOCKED_RUNGS = LADDER.filter((r) => r.groundTruth !== null).map(
   (r) => r.id,
 )

@@ -5,7 +5,7 @@
  * Scores-via-SDK path: the scoring logic stays in-repo (tested, un-gameable), Langfuse
  * stores/compares.
  *
- *   npx tsx --env-file=.env eval/experiment.ts [--dataset NAME] [--sample N] [--seed S] [--runs K]
+ *   npx tsx --env-file=.env src/eval/experiment.ts [--dataset NAME] [--sample N] [--seed S] [--runs K]
  *
  * --dataset  Langfuse dataset name (default `octopus/eval-ladder`).
  * --sample   Run a seeded random N-item subset instead of the whole set. REQUIRED for
@@ -24,8 +24,11 @@
  * call, swappable when the workflow is rebuilt. Evaluator adapters, the run stamp, and the
  * dataset wiring are durable.
  *
- * Replaces the old eval/harness.ts + eval/benchmark.ts (both removed). The /bench
+ * Replaces the old src/eval/harness.ts + src/eval/benchmark.ts (both removed). The /bench
  * dashboard (src/mastra/server/benchmark-site.ts) now fires this harness instead.
+ *
+ * @see docs/10 Evaluation/Eval Pipeline.md — the end-to-end eval flow diagrams
+ * (this harness is the "own the brain" half of that pipeline).
  */
 import { execSync } from 'node:child_process'
 import {
@@ -36,12 +39,12 @@ import {
 import { LangfuseSpanProcessor } from '@langfuse/otel'
 import { NodeTracerProvider } from '@opentelemetry/sdk-trace-node'
 import { z } from 'zod'
-import { primaryProvider } from '../src/config.ts'
+import { primaryProvider } from '../config.ts'
+import { mastra } from '../mastra/index.ts'
 import {
   type ResearchResult,
   researchResultSchema,
-} from '../src/mastra/domain/types.ts'
-import { mastra } from '../src/mastra/index.ts'
+} from '../mastra/schemas/research.schema.ts'
 import { checkInvariants } from './invariants.ts'
 import { scoreRung } from './scorers.ts'
 import type { Candidate, EvalRung, GroundTruth } from './types.ts'
@@ -417,7 +420,7 @@ async function main(): Promise<void> {
         seed: sampled ? args.seed : null,
         synthesizerProvider: synthesizer.name,
         synthesizerModel: synthesizer.definition.model ?? null,
-        harness: 'eval/experiment.ts',
+        harness: 'src/eval/experiment.ts',
         node: process.version,
       },
     }

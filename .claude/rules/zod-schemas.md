@@ -40,14 +40,32 @@ type Verdict = z.infer<typeof verdictSchema>
 
 ## Schema Location
 
-Schemas live in the module that owns their boundary, with the inferred type
-exported alongside (this repo has no central `schemas.ts`). Current schemas:
+There are two homes, by kind:
 
-- `configSchema` → `Config` (`config-schema.ts`) — the validated TOML config.
-- `providerSchema` (discriminated union on `kind`) → `ProviderDefinition` (`config-schema.ts`).
-- `verdictSchema` → `Verdict` (`lib/research-loop.ts`) — the Evaluator's JSON verdict.
-- `analysisSchema` (`scorers/report-judge.scorer.ts`) — the judge's score + reason.
-- the `web_search` tool `inputSchema` (`tools/web-search.tool.ts`).
+1. **Core research-pipeline contracts → `src/mastra/schemas/`.** The data that
+   flows between pipeline steps (records, coverage, aggregation, the terminal
+   `ResearchResult`, search results) lives in this central schemas folder, one
+   schema + inferred type per export. New cross-step / cross-module pipeline
+   contracts belong here — do NOT scatter them into whichever step first uses
+   them. This is the payload set on the edges of `docs/11 Flows/Research
+   Workflow.md`.
+2. **Everything else stays with the boundary it owns.** Process-level config is
+   `src/config-schema.ts`; workflow-step-local schemas (a step's own input /
+   suspend / resume shape, the workflow state schema) stay in the step file;
+   package-local schemas (e.g. `packages/langfuse-setup/src/manifest.ts`) stay
+   in their package. Only PIPELINE contracts get promoted to the central folder.
+
+In every case the TypeScript type is `z.infer`-ed from the schema and exported
+alongside it. Current schemas:
+
+- `recordSchema`/`searchResultSchema`/`coverageSchema`/`aggregationSchema`/
+  `researchResultSchema` → their inferred types (`src/mastra/schemas/research.schema.ts`).
+- `configSchema` → `Config` (`src/config-schema.ts`) — the validated TOML config.
+- `providerSchema` (discriminated union on `kind`) → `ProviderDefinition` (`src/config-schema.ts`).
+- `subjectSchema`/`synthesisSchema`/`stateSchema` — step-local to
+  `src/mastra/workflows/research.workflow.ts` (workflow I/O + shared state).
+- the manifest spec schemas (`connectionSpecSchema`, `evaluatorSpecSchema`, …)
+  in `packages/langfuse-setup/src/manifest.ts`.
 
 ## Discriminated Unions
 

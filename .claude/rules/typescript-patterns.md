@@ -13,10 +13,14 @@ trigger_phrase:
 
 All of the below run via `npm run check:all` (see `scripts/gate.ts`).
 
-- `tsc --noEmit` strict (TypeScript 7) — no implicit any, strict null checks
+- `tsc --noEmit` strict (TypeScript 6.0.0-beta — pinned for TypeDoc compat, see
+  `.npmrc`; upgrade to 7 later) — no implicit any, strict null checks
 - `biome:useExhaustiveSwitchCases` — discriminated-union switch coverage
 - `biome:noTsIgnore` (error) — bans `@ts-ignore`; use `@ts-expect-error` with a reason
 - `biome:useExplicitType` (error) — explicit return types on functions, explicit types on variable declarations
+- `biome:noExplicitAny` (error) — bans `any`; model the type or use `unknown`
+- `biome:noNonNullAssertion` (error) — bans `x!`; narrow explicitly (`x != null`) instead
+- `biome:noEmptyBlockStatements` (error) — no empty blocks (silent-failure guard, e.g. empty `catch`)
 - `biome:noFloatingPromises` (error) — every promise awaited or handled
 - `.biome-plugins/naming.grit` — verbose names / no abbreviations (see `naming-and-style.md`)
 - review-only — `??` over `||`, `readonly` params, `as const` / `satisfies` usage
